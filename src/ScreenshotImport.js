@@ -34,7 +34,7 @@ export default function ScreenshotImport({ markets, records, onAdd }) {
     const [file, setFile] = useState(null);
     const [previewUrl, setPreviewUrl] = useState('');
     const [busy, setBusy] = useState(false);
-    const [progress, setProgress] = useState(0);
+    const [progress, setProgress] = useState({ percent: 0, pass: 1, total: 1 });
     const [form, setForm] = useState(EMPTY_FORM);
     const [autoOk, setAutoOk] = useState(null); // true 자동 검증 통과 / false 실패 / null 아직 없음
     const [ocrText, setOcrText] = useState('');
@@ -98,22 +98,43 @@ export default function ScreenshotImport({ markets, records, onAdd }) {
     const handleRecognize = async () => {
         if (!file) return;
         setBusy(true);
-        setProgress(0);
+        setProgress({ percent: 0, pass: 1, total: 1 });
         setMessage('이미지 인식 중… (처음에는 언어 데이터를 내려받아 조금 걸릴 수 있습니다)');
         try {
-            const text = await recognizeProfitShot(file, setProgress);
-            setOcrText(text);
-            const ticker = findTicker(text, markets);
-            const values = findProfitValues(text);
+            const result = await recognizeProfitShot(
+                file,
+                setProgress,
+                (t) => findProfitValues(t) !== null
+            );
+            const allText = result.texts.join('\n');
+            setOcrText(result.texts.join('\n\n----- 다시 읽기 -----\n\n'));
+            const ticker = findTicker(allText, markets);
+
+            // 1) 모든 숫자가 맞는 조합 (한 번 읽은 결과 → 여러 번 읽은 숫자 합친 결과)
+            // 2) 없으면 평가손익·수익률 중 하나만 맞는 조합 (읽은 순서대로)
+            let values = result.accepted ? findProfitValues(result.text) : findProfitValues(allText);
+            if (!values) {
+                for (const t of [...result.texts, allText]) {
+                    values = findProfitValues(t, { strict: false });
+                    if (values) break;
+                }
+            }
 
             if (values) {
-                setForm({ ticker, ...values });
+                const { partial, ...fields } = values;
+                setForm({ ticker, ...fields });
                 setAutoOk(true);
-                setMessage('인식 완료 — 숫자끼리 계산이 맞습니다. 확인 후 기록에 추가하세요.');
+                setMessage(
+                    partial
+                        ? '인식 완료 — 평가손익(또는 수익률)이 흐리게 읽혀 계산값으로 채웠습니다. 화면 숫자와 같은지 확인 후 추가하세요.'
+                        : '인식 완료 — 숫자끼리 계산이 맞습니다. 확인 후 기록에 추가하세요.'
+                );
             } else {
                 setForm({ ...EMPTY_FORM, ticker });
                 setAutoOk(false);
-                setMessage('자동 인식 검증에 실패했습니다. 값을 직접 입력하거나 아래 OCR 원문을 확인하세요.');
+                setMessage(
+                    `자동 인식에 실패했습니다. (${result.texts.length}번 다시 읽음) 화면을 자르거나 줄이지 않은 원본 스크린샷으로 다시 시도해 주세요.`
+                );
             }
         } catch (err) {
             console.error(err);
@@ -206,7 +227,9 @@ export default function ScreenshotImport({ markets, records, onAdd }) {
                     onClick={handleRecognize}
                     disabled={!file || busy}
                 >
-                    {busy ? `인식 중… ${progress}%` : '인식하기'}
+                    {busy
+                        ? `인식 중… ${progress.pass > 1 ? `(다시 읽기 ${progress.pass}/${progress.total}) ` : ''}${progress.percent}%`
+                        : '인식하기'}
                 </button>
             </div>
 

@@ -82,11 +82,17 @@ export function checkConsistency(f) {
 
 /**
  * OCR 텍스트에서 수익률 화면의 숫자들을 찾아 서로 맞는 조합을 고른다.
- * 맞는 조합이 없으면 null을 반환하고, 호출한 쪽이 수동 입력으로 넘긴다.
+ * 맞는 조합이 없으면 null을 반환한다.
+ *
+ * 평가손익과 수익률이 모두 계산값과 맞으면 바로 채택한다.
+ * strict 가 false 이면, 둘 중 하나만 맞는 조합도 채택한다 (partial: true).
+ * 큰 빨간/파란 숫자는 OCR이 앞자리를 놓치는 경우가 있어서(예: 14,243,072 → 1,243,072) 필요하다.
+ * 다만 저해상도에서는 틀린 평가금액이 우연히 통과할 수 있으므로, 호출한 쪽에서 확인 안내를 띄운다.
  * @param {string} text
- * @returns {{buyAmount: string, evalAmount: string, pnl: string, holdings: string, buyPrice: string, rate: string} | null}
+ * @param {{strict?: boolean}} [options]
+ * @returns {{buyAmount: string, evalAmount: string, pnl: string, holdings: string, buyPrice: string, rate: string, partial: boolean} | null}
  */
-export function findProfitValues(text) {
+export function findProfitValues(text, { strict = true } = {}) {
     const tokens = [...text.matchAll(NUM_RE)].map((m) => {
         const raw = cleanNumber(m[0]);
         return { raw, value: Number(raw), decimals: decimalsOf(raw) };
@@ -97,19 +103,20 @@ export function findProfitValues(text) {
     // 수량·평균가 후보: 소수점이 있는 숫자
     const decs = tokens.filter((t) => t.decimals > 0 && t.value > 0);
     const rates = [...text.matchAll(RATE_RE)].map((m) => Math.abs(Number(m[1])));
-    if (rates.length === 0) return null;
+    let partialHit = null;
 
     for (const buyTok of ints) {
         for (const evalTok of ints) {
+            if (evalTok === buyTok) continue;
             const pnl = evalTok.value - buyTok.value;
             if (pnl === 0) continue;
 
-            // 평가손익이 화면 숫자 중 하나로 존재해야 함
-            if (!ints.some((t) => t.value === Math.abs(pnl))) continue;
-
-            // 수익률이 화면에 표시된 값과 맞아야 함
+            // 평가손익(화면 숫자)과 수익률이 계산값과 맞는지
             const pnlRate = Math.abs((pnl / buyTok.value) * 100);
-            if (!rates.some((r) => Math.abs(r - pnlRate) <= RATE_TOLERANCE)) continue;
+            const pnlSeen = ints.some((t) => t.value === Math.abs(pnl));
+            const rateSeen = rates.some((r) => Math.abs(r - pnlRate) <= RATE_TOLERANCE);
+            const full = pnlSeen && rateSeen;
+            if (!full && (strict || partialHit || (!pnlSeen && !rateSeen))) continue;
 
             for (const holdTok of decs) {
                 for (const avgTok of decs) {
@@ -120,19 +127,22 @@ export function findProfitValues(text) {
                     const tol = holdTok.value * 0.5 * 10 ** -avgTok.decimals + 1;
                     if (Math.abs(holdTok.value * avgTok.value - buyTok.value) > tol) continue;
 
-                    return {
+                    const hit = {
                         buyAmount: buyTok.raw,
                         evalAmount: evalTok.raw,
                         pnl: String(pnl),
                         holdings: holdTok.raw,
                         buyPrice: avgTok.raw,
                         rate: (pnl < 0 ? '-' : '') + pnlRate.toFixed(2),
+                        partial: !full,
                     };
+                    if (full) return hit;
+                    if (!partialHit) partialHit = hit;
                 }
             }
         }
     }
-    return null;
+    return partialHit;
 }
 
 function escapeRegExp(s) {
