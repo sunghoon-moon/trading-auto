@@ -10,8 +10,8 @@ import { MAX_RECORDS, isValidRecord, normalizeRecords } from './recordsStore';
 
 const NAV = [
   { key: 'create', label: '신규 생성', path: '/create' },
-  { key: 'records', label: '기록·최신화', path: '/records' },
-  { key: 'buy', label: '매수 자료', path: '/buy' },
+  { key: 'records', label: '생성 기록·최신화', path: '/records' },
+  { key: 'buy', label: '매수 자료 생성', path: '/buy' },
 ];
 
 /** 현재 주소에 맞는 탭 (알 수 없는 주소는 신규 생성) */
