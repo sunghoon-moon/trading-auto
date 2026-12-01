@@ -153,7 +153,7 @@ button, input, select, textarea {font-family: inherit; color: var(--text);}
 .adm-stack > .adm-panel + .adm-panel {margin-top: 0;}
 
 .adm-work {display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); gap: 16px; align-items: start;}
-.adm-work > .adm-panel {scroll-margin-top: 70px;}
+.adm-work > .adm-panel {scroll-margin-top: 70px; margin-top: 0;}
 .adm-fields {display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px;}
 .adm-fields.cols2 {grid-template-columns: repeat(2, minmax(0, 1fr));}
 .adm-fields.cols3 {grid-template-columns: repeat(3, minmax(0, 1fr));}
