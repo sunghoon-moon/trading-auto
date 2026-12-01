@@ -9,10 +9,16 @@ import useSyncedRecords, { describeSync } from './useSyncedRecords';
 import { MAX_RECORDS, isValidRecord, normalizeRecords } from './recordsStore';
 
 const NAV = [
-  { key: 'create', label: '신규 생성' },
-  { key: 'records', label: '기록·최신화' },
-  { key: 'buy', label: '매수 자료' },
+  { key: 'create', label: '신규 생성', path: '/create' },
+  { key: 'records', label: '기록·최신화', path: '/records' },
+  { key: 'buy', label: '매수 자료', path: '/buy' },
 ];
+
+/** 현재 주소에 맞는 탭 (알 수 없는 주소는 신규 생성) */
+function tabFromPath(pathname) {
+  const found = NAV.find((n) => pathname === n.path || pathname === `${n.path}/`);
+  return found ? found.key : 'create';
+}
 
 const SYNC_SHORT = {
   off: '동기화 꺼짐',
@@ -119,7 +125,8 @@ function App() {
   const [generating, setGenerating] = useState(false);
 
   // 기록 / 최신화
-  const [tab, setTab] = useState('create'); // 'create' | 'records'
+  // 탭은 주소(/create, /records, /buy)와 함께 바뀐다. 새로고침해도 같은 탭이 유지된다.
+  const [tab, setTabState] = useState(() => tabFromPath(window.location.pathname));
   const { records, sync, addRecords, updateRecord, removeRecord, importRecords, syncNow } =
     useSyncedRecords();
   const [selectedId, setSelectedId] = useState('');
@@ -530,6 +537,31 @@ function App() {
 
   const isDown = String(option04).startsWith('-');
 
+  const setTab = (key) => {
+    const item = NAV.find((n) => n.key === key);
+    if (item && window.location.pathname !== item.path) {
+      window.history.pushState(null, '', item.path);
+    }
+    setTabState(key);
+  };
+
+  // 뒤로/앞으로 가기 버튼으로 탭이 함께 바뀌도록
+  useEffect(() => {
+    const onPop = () => setTabState(tabFromPath(window.location.pathname));
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  // 처음 주소가 "/" 이거나 알 수 없는 주소면 /create 로 맞춘다
+  useEffect(() => {
+    const expected = NAV.find((n) => n.key === tab).path;
+    if (window.location.pathname !== expected) {
+      window.history.replaceState(null, '', expected);
+    }
+    // 최초 1회만 맞춘다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const selectTab = (key) => {
     setTab(key);
     setStatus('');
@@ -626,7 +658,7 @@ function App() {
             {NAV.map((item) => (
               <li key={item.key} className={tab === item.key ? 'is-on' : ''}>
                 <a
-                  href={`#${item.key}`}
+                  href={item.path}
                   onClick={(e) => {
                     e.preventDefault();
                     selectTab(item.key);
