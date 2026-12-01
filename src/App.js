@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import html2canvas from 'html2canvas';
 import BuyShots from './BuyShots';
+import ScreenshotImport from './ScreenshotImport';
 
 const HOLDINGS_FONT_DEFAULT = 32;
 const HOLDINGS_FONT_MIN = 18;
@@ -464,6 +465,10 @@ function App() {
     }
   };
 
+  const handleAddRecord = (record) => {
+    setRecords((prev) => [record, ...prev]);
+  };
+
   const runRefresh = async (saveImage) => {
     if (!selectedRecord) {
       setStatus('목록에서 종목을 먼저 선택해 주세요.');
@@ -711,6 +716,8 @@ function App() {
 
       {tab === 'records' && (
         <div className="formWrap recordsWrap">
+          <ScreenshotImport markets={markets} records={records} onAdd={handleAddRecord} />
+
           {records.length === 0 ? (
             <div className="emptyMsg">
               저장된 기록이 없습니다. 신규 생성 시 자동으로 저장됩니다. (마지막 활동 후 {RETENTION_DAYS}일 지난 기록은 자동 삭제)
