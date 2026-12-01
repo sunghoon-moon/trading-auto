@@ -5,6 +5,7 @@ import BuyShots from './BuyShots';
 import FitScale from './FitScale';
 import { captureElement } from './capture';
 import ScreenshotImport from './ScreenshotImport';
+import { fetchCurrentPrice, scanSurges, SURGE_MIN_RISE, SURGE_MIN_TRADE_VALUE } from './surge';
 import useSyncedRecords, { describeSync } from './useSyncedRecords';
 import { MAX_RECORDS } from './recordsStore';
 
@@ -123,6 +124,12 @@ function App() {
   const [showSuggest, setShowSuggest] = useState(false);
   const [status, setStatus] = useState('');
   const [generating, setGenerating] = useState(false);
+
+  // 급등 코인 조회 (저장하지 않음, 버튼을 눌렀을 때만 조회)
+  const [surgeList, setSurgeList] = useState([]);
+  const [surgeLoading, setSurgeLoading] = useState(false);
+  const [surgeProgress, setSurgeProgress] = useState(null);
+  const [surgeCheckedAt, setSurgeCheckedAt] = useState('');
 
   // 기록 / 최신화
   // 탭은 주소(/create, /records, /buy)와 함께 바뀐다. 새로고침해도 같은 탭이 유지된다.
@@ -428,6 +435,59 @@ function App() {
     }
   };
 
+  const handleSurgeScan = async () => {
+    setSurgeLoading(true);
+    setSurgeProgress({ done: 0, total: 0 });
+    setStatus('급등 코인 조회 중… (종목 수에 따라 수십 초 걸릴 수 있습니다)');
+    try {
+      const list = await scanSurges({
+        onProgress: (done, total) => setSurgeProgress({ done, total }),
+      });
+      setSurgeList(list);
+      setSurgeCheckedAt(new Date().toISOString());
+      setStatus(
+        list.length > 0
+          ? `급등 코인 ${list.length}개를 찾았습니다. (기록에는 저장되지 않습니다)`
+          : '조건에 맞는 급등 코인이 없습니다.'
+      );
+    } catch (err) {
+      console.error(err);
+      setStatus('급등 코인 조회에 실패했습니다. 잠시 후 다시 시도해 주세요.');
+    } finally {
+      setSurgeLoading(false);
+      setSurgeProgress(null);
+    }
+  };
+
+  // 급등 코인으로 이미지 생성: 매수가 = 7일 전 종가, 매수금액은 무작위, 기록은 저장하지 않음
+  const handleSurgeGenerate = async (item) => {
+    if (generating) return;
+    setGenerating(true);
+    setStatus(`${item.koreanName} 최신 현재가 확인 중…`);
+    try {
+      const cur = await fetchCurrentPrice(item.market);
+      const amount = randomBuyAmount();
+      const holdings = amount / item.start;
+      const calc = buildCalc(item.start, cur, amount, holdings);
+      applySnapshot({
+        name: item.koreanName,
+        symbol: item.ticker,
+        ...calc,
+      });
+      await fitHoldingsFont();
+      const safeName = item.koreanName.replace(/[\\/:*?"<>|]/g, '_');
+      await captureOnce(`${safeName}_급등_${item.ticker}.png`);
+      setStatus(
+        `${item.koreanName} 이미지 저장 완료 — 매수금액 ${formatIntegerKrw(amount)}원 기준 (기록에는 저장 안 함)`
+      );
+    } catch (err) {
+      console.error(err);
+      setStatus('이미지 생성 중 오류가 발생했습니다.');
+    } finally {
+      setGenerating(false);
+    }
+  };
+
   const selectedRecord = records.find((r) => r.id === selectedId) || null;
 
   const handleSelectRecord = (record) => {
@@ -587,6 +647,85 @@ function App() {
     </section>
   );
 
+  const surgePanel = (
+    <section className="adm-panel surgePanel">
+      <div className="adm-panel-title">
+        급등 코인 (최근 7일)
+        <small>
+          7일 최저가 대비 +{Math.round(SURGE_MIN_RISE * 100)}% 이상 · 24시간 거래대금{' '}
+          {SURGE_MIN_TRADE_VALUE / 100000000}억 원 이상
+        </small>
+      </div>
+
+      <div className="btnRow">
+        <button
+          type="button"
+          className="adm-btn primary"
+          onClick={handleSurgeScan}
+          disabled={surgeLoading || generating}
+        >
+          {surgeLoading ? '조회 중…' : '급등 코인 조회'}
+        </button>
+        {surgeCheckedAt && !surgeLoading && (
+          <span className="surgeMeta">조회 {formatDateTime(surgeCheckedAt)} · {surgeList.length}개</span>
+        )}
+        {surgeLoading && surgeProgress && surgeProgress.total > 0 && (
+          <span className="surgeMeta">
+            {surgeProgress.done} / {surgeProgress.total}
+          </span>
+        )}
+      </div>
+
+      {surgeList.length > 0 && (
+        <div className="adm-table-wrap">
+          <table className="recordTable">
+            <thead>
+              <tr>
+                <th>코인</th>
+                <th>상승률</th>
+                <th>현재가</th>
+                <th>7일 최저가</th>
+                <th>24h 거래대금</th>
+                <th>이미지</th>
+              </tr>
+            </thead>
+            <tbody>
+              {surgeList.map((item) => (
+                <tr key={item.market}>
+                  <td data-label="코인" className="name">
+                    {item.koreanName} <small>({item.ticker})</small>
+                  </td>
+                  <td data-label="상승률" className="rate">
+                    +{(item.rise * 100).toFixed(1)}%
+                  </td>
+                  <td data-label="현재가">{formatAvgPrice(item.cur)}</td>
+                  <td data-label="7일 최저가">{formatAvgPrice(item.low7)}</td>
+                  <td data-label="24h 거래대금">
+                    {Math.round(item.tradeValue / 100000000).toLocaleString('ko-KR')}억
+                  </td>
+                  <td data-label="이미지">
+                    <button
+                      type="button"
+                      className="adm-btn sm"
+                      onClick={() => handleSurgeGenerate(item)}
+                      disabled={generating}
+                    >
+                      이미지 생성
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {surgeCheckedAt && !surgeLoading && surgeList.length === 0 && (
+        <div className="emptyMsg">조건에 맞는 급등 코인이 없습니다.</div>
+      )}
+    </section>
+  );
+
   return (
     <div className="adm-app">
       <header className="adm-top">
@@ -657,112 +796,116 @@ function App() {
           </div>
 
           {tab === 'create' && (
-            <div className="adm-work">
-              <section className="adm-panel">
-                <div className="adm-panel-title">
-                  입력
-                  <small>자율익절 · 목표가별로 이미지가 저장됩니다</small>
-                </div>
+            <div className="adm-stack">
+            {surgePanel}
 
-                <div className="adm-fields cols2">
-                  <div className="inputWrap suggestWrap full" ref={suggestRef}>
-                    <div className="label">코인명</div>
-                    <div className="suggestField">
+              <div className="adm-work">
+                <section className="adm-panel">
+                  <div className="adm-panel-title">
+                    입력
+                    <small>자율익절 · 목표가별로 이미지가 저장됩니다</small>
+                  </div>
+
+                  <div className="adm-fields cols2">
+                    <div className="inputWrap suggestWrap full" ref={suggestRef}>
+                      <div className="label">코인명</div>
+                      <div className="suggestField">
+                        <input
+                          type="text"
+                          value={coinName}
+                          onChange={handleCoinChange}
+                          onFocus={() => setShowSuggest(true)}
+                          placeholder="예: 아이오에스티 / IOST"
+                          autoComplete="off"
+                        />
+                        {showSuggest && filtered.length > 0 && (
+                          <ul className="suggestList">
+                            {filtered.map((m) => (
+                              <li key={m.market} onClick={() => pickCoin(m)}>
+                                <strong>{m.koreanName}</strong>
+                                <span>{m.ticker}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="inputWrap full">
+                      <div className="label">티커(영문)</div>
                       <input
                         type="text"
-                        value={coinName}
-                        onChange={handleCoinChange}
-                        onFocus={() => setShowSuggest(true)}
-                        placeholder="예: 아이오에스티 / IOST"
-                        autoComplete="off"
+                        value={ticker}
+                        onChange={(e) => setTicker(e.target.value.toUpperCase())}
+                        placeholder="자동 입력 / 수동 수정 가능"
                       />
-                      {showSuggest && filtered.length > 0 && (
-                        <ul className="suggestList">
-                          {filtered.map((m) => (
-                            <li key={m.market} onClick={() => pickCoin(m)}>
-                              <strong>{m.koreanName}</strong>
-                              <span>{m.ticker}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
+                    </div>
+
+                    <div className="inputWrap">
+                      <div className="label">매수가</div>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={buyPrice}
+                        onChange={onlyNumber(setBuyPrice)}
+                      />
+                    </div>
+
+                    <div className="inputWrap">
+                      <div className="label">자율 익절가</div>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={takeProfit}
+                        onChange={onlyNumber(setTakeProfit)}
+                      />
+                    </div>
+
+                    <div className="inputWrap">
+                      <div className="label">1차 목표가</div>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={target1}
+                        onChange={onlyNumber(setTarget1)}
+                      />
+                    </div>
+
+                    <div className="inputWrap">
+                      <div className="label">2차 목표가 (선택)</div>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={target2}
+                        onChange={onlyNumber(setTarget2)}
+                      />
+                    </div>
+
+                    <div className="inputWrap">
+                      <div className="label">3차 목표가 (선택)</div>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={target3}
+                        onChange={onlyNumber(setTarget3)}
+                      />
                     </div>
                   </div>
 
-                  <div className="inputWrap full">
-                    <div className="label">티커(영문)</div>
-                    <input
-                      type="text"
-                      value={ticker}
-                      onChange={(e) => setTicker(e.target.value.toUpperCase())}
-                      placeholder="자동 입력 / 수동 수정 가능"
-                    />
+                  <div className="btnRow">
+                    <button
+                      type="button"
+                      className="adm-btn primary block"
+                      onClick={handleGenerate}
+                      disabled={generating}
+                    >
+                      {generating ? '생성 중…' : '이미지 생성'}
+                    </button>
                   </div>
+                </section>
 
-                  <div className="inputWrap">
-                    <div className="label">매수가</div>
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={buyPrice}
-                      onChange={onlyNumber(setBuyPrice)}
-                    />
-                  </div>
-
-                  <div className="inputWrap">
-                    <div className="label">자율 익절가</div>
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={takeProfit}
-                      onChange={onlyNumber(setTakeProfit)}
-                    />
-                  </div>
-
-                  <div className="inputWrap">
-                    <div className="label">1차 목표가</div>
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={target1}
-                      onChange={onlyNumber(setTarget1)}
-                    />
-                  </div>
-
-                  <div className="inputWrap">
-                    <div className="label">2차 목표가 (선택)</div>
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={target2}
-                      onChange={onlyNumber(setTarget2)}
-                    />
-                  </div>
-
-                  <div className="inputWrap">
-                    <div className="label">3차 목표가 (선택)</div>
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={target3}
-                      onChange={onlyNumber(setTarget3)}
-                    />
-                  </div>
-                </div>
-
-                <div className="btnRow">
-                  <button
-                    type="button"
-                    className="adm-btn primary block"
-                    onClick={handleGenerate}
-                    disabled={generating}
-                  >
-                    {generating ? '생성 중…' : '이미지 생성'}
-                  </button>
-                </div>
-              </section>
-
-              {preview}
+                {preview}
+              </div>
             </div>
           )}
 

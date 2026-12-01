@@ -136,6 +136,9 @@ button, input, select, textarea {font-family: inherit; color: var(--text);}
     margin: 0 0 16px; padding: 12px 16px; border-radius: 10px;
     background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: 13px; line-height: 1.5;
 }
+.surgeMeta {font-size: 13px; color: var(--muted);}
+.surgePanel .recordTable td.rate {font-weight: 700; color: var(--danger);}
+.surgePanel .recordTable td small {color: var(--muted); font-weight: 400;}
 .adm-notice.adm-warn {margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; background: var(--danger-soft); color: var(--danger);}
 .adm-notice.adm-warn span {flex: 1 1 240px; color: inherit; font-size: inherit;}
 .adm-desc {margin: 0 0 12px; color: var(--muted); font-size: 12.5px; line-height: 1.6;}
