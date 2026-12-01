@@ -6,7 +6,7 @@ import FitScale from './FitScale';
 import { captureElement } from './capture';
 import ScreenshotImport from './ScreenshotImport';
 import useSyncedRecords, { describeSync } from './useSyncedRecords';
-import { MAX_RECORDS, isValidRecord, normalizeRecords } from './recordsStore';
+import { MAX_RECORDS } from './recordsStore';
 
 const NAV = [
   { key: 'create', label: '신규 생성', path: '/create' },
@@ -127,11 +127,10 @@ function App() {
   // 기록 / 최신화
   // 탭은 주소(/create, /records, /buy)와 함께 바뀐다. 새로고침해도 같은 탭이 유지된다.
   const [tab, setTabState] = useState(() => tabFromPath(window.location.pathname));
-  const { records, sync, addRecords, updateRecord, removeRecord, importRecords, syncNow } =
+  const { records, sync, addRecords, updateRecord, removeRecord, syncNow } =
     useSyncedRecords();
   const [selectedId, setSelectedId] = useState('');
   const [currentPrice, setCurrentPrice] = useState('');
-  const importRef = useRef(null);
   const refreshRef = useRef(null);
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -162,12 +161,11 @@ function App() {
     return () => document.removeEventListener('keydown', onKey);
   }, []);
 
-  // 화면이 좁아 세로로 쌓인 경우, 종목을 선택하면 현재가 입력 영역으로 이동
+  // 종목을 선택하면 (리스트 위에 있는) 현재가 입력 영역이 보이도록 이동
   useEffect(() => {
     if (!selectedId || !refreshRef.current) return;
-    if (window.matchMedia('(max-width: 1100px)').matches) {
-      refreshRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+    const narrow = window.matchMedia('(max-width: 1100px)').matches;
+    refreshRef.current.scrollIntoView({ behavior: 'smooth', block: narrow ? 'start' : 'nearest' });
   }, [selectedId]);
 
   useEffect(() => {
@@ -502,39 +500,6 @@ function App() {
     }
   };
 
-  const handleExport = () => {
-    const blob = new Blob([JSON.stringify(records, null, 2)], {
-      type: 'application/json',
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    const d = new Date();
-    const pad = (n) => String(n).padStart(2, '0');
-    link.href = url;
-    link.download = `trading-records_${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}.json`;
-    link.click();
-    URL.revokeObjectURL(url);
-  };
-
-  const handleImport = async (e) => {
-    const file = e.target.files && e.target.files[0];
-    e.target.value = '';
-    if (!file) return;
-
-    try {
-      const parsed = JSON.parse(await file.text());
-      if (!Array.isArray(parsed)) throw new Error('형식 오류');
-      const valid = normalizeRecords(parsed.filter(isValidRecord));
-      if (valid.length === 0) throw new Error('유효한 기록 없음');
-
-      importRecords(valid); // 같은 id는 가져온 값으로 덮어씀
-      setStatus(`기록 ${valid.length}건을 가져왔습니다.`);
-    } catch (err) {
-      console.error(err);
-      setStatus('가져오기 실패: 올바른 기록 JSON 파일이 아닙니다.');
-    }
-  };
-
   const isDown = String(option04).startsWith('-');
 
   const setTab = (key) => {
@@ -803,45 +768,77 @@ function App() {
 
           {tab === 'records' && (
             <div className="adm-stack">
-              <section className="adm-panel">
-                <div className="adm-toolbar">
-                  <span className={`syncState ${sync.state}`}>{describeSync(sync)}</span>
-                  <div className="btns">
-                    <button
-                      type="button"
-                      className="adm-btn sm"
-                      onClick={syncNow}
-                      disabled={sync.state === 'syncing'}
-                    >
-                      지금 동기화
-                    </button>
-                    <button
-                      type="button"
-                      className="adm-btn sm"
-                      onClick={handleExport}
-                      disabled={records.length === 0}
-                    >
-                      JSON 내보내기
-                    </button>
-                    <button
-                      type="button"
-                      className="adm-btn sm"
-                      onClick={() => importRef.current && importRef.current.click()}
-                    >
-                      JSON 가져오기
-                    </button>
-                    <input
-                      ref={importRef}
-                      type="file"
-                      accept="application/json,.json"
-                      style={{ display: 'none' }}
-                      onChange={handleImport}
-                    />
-                  </div>
+              {['offline', 'auth', 'nopass'].includes(sync.state) && (
+                <div className="adm-notice adm-warn">
+                  <span>{describeSync(sync)}</span>
+                  <button type="button" className="adm-btn sm" onClick={syncNow}>
+                    다시 시도
+                  </button>
                 </div>
-              </section>
+              )}
 
               <ScreenshotImport markets={markets} records={records} onAdd={handleAddRecord} />
+
+              <div className="adm-work">
+                <section className="adm-panel" ref={refreshRef}>
+                  <div className="adm-panel-title">현재가 최신화</div>
+                  {selectedRecord ? (
+                    <>
+                      <div className="adm-kv">
+                        <span>종목</span>
+                        <b>
+                          {selectedRecord.coinName} ({selectedRecord.ticker})
+                        </b>
+                      </div>
+                      <div className="adm-kv">
+                        <span>매수가</span>
+                        <b>{formatAvgPrice(selectedRecord.buyPrice)}</b>
+                      </div>
+                      <div className="adm-kv">
+                        <span>보유수량</span>
+                        <b>{selectedRecord.holdings.toFixed(8)}</b>
+                      </div>
+
+                      <div className="inputWrap" style={{ marginTop: 14 }}>
+                        <div className="label">현재가</div>
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          value={currentPrice}
+                          onChange={onlyNumber(setCurrentPrice)}
+                          placeholder="현재가 입력"
+                        />
+                      </div>
+                      <div className="btnRow" style={{ marginTop: 12 }}>
+                        <button
+                          type="button"
+                          className="adm-btn grow"
+                          onClick={() => runRefresh(false)}
+                          disabled={generating}
+                        >
+                          미리보기
+                        </button>
+                        <button
+                          type="button"
+                          className="adm-btn primary grow"
+                          onClick={() => runRefresh(true)}
+                          disabled={generating}
+                        >
+                          {generating ? '처리 중…' : '최신화 + 이미지 저장'}
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="refreshHint">
+                      아래 목록에서 종목을 선택하면
+                      <br />
+                      현재가를 입력해 이미지를 만들 수 있습니다.
+                    </div>
+                  )}
+                </section>
+
+                {preview}
+              </div>
 
               <section className="adm-panel">
                 <div className="adm-panel-title">
@@ -917,66 +914,6 @@ function App() {
                 )}
               </section>
 
-              <div className="adm-work">
-                <section className="adm-panel" ref={refreshRef}>
-                  <div className="adm-panel-title">현재가 최신화</div>
-                  {selectedRecord ? (
-                    <>
-                      <div className="adm-kv">
-                        <span>종목</span>
-                        <b>
-                          {selectedRecord.coinName} ({selectedRecord.ticker})
-                        </b>
-                      </div>
-                      <div className="adm-kv">
-                        <span>매수가</span>
-                        <b>{formatAvgPrice(selectedRecord.buyPrice)}</b>
-                      </div>
-                      <div className="adm-kv">
-                        <span>보유수량</span>
-                        <b>{selectedRecord.holdings.toFixed(8)}</b>
-                      </div>
-
-                      <div className="inputWrap" style={{ marginTop: 14 }}>
-                        <div className="label">현재가</div>
-                        <input
-                          type="text"
-                          inputMode="decimal"
-                          value={currentPrice}
-                          onChange={onlyNumber(setCurrentPrice)}
-                          placeholder="현재가 입력"
-                        />
-                      </div>
-                      <div className="btnRow" style={{ marginTop: 12 }}>
-                        <button
-                          type="button"
-                          className="adm-btn grow"
-                          onClick={() => runRefresh(false)}
-                          disabled={generating}
-                        >
-                          미리보기
-                        </button>
-                        <button
-                          type="button"
-                          className="adm-btn primary grow"
-                          onClick={() => runRefresh(true)}
-                          disabled={generating}
-                        >
-                          {generating ? '처리 중…' : '최신화 + 이미지 저장'}
-                        </button>
-                      </div>
-                    </>
-                  ) : (
-                    <div className="refreshHint">
-                      위 목록에서 종목을 선택하면
-                      <br />
-                      현재가를 입력해 이미지를 만들 수 있습니다.
-                    </div>
-                  )}
-                </section>
-
-                {preview}
-              </div>
             </div>
           )}
         </main>

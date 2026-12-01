@@ -136,6 +136,8 @@ button, input, select, textarea {font-family: inherit; color: var(--text);}
     margin: 0 0 16px; padding: 12px 16px; border-radius: 10px;
     background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: 13px; line-height: 1.5;
 }
+.adm-notice.adm-warn {margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; background: var(--danger-soft); color: var(--danger);}
+.adm-notice.adm-warn span {flex: 1 1 240px; color: inherit; font-size: inherit;}
 .adm-desc {margin: 0 0 12px; color: var(--muted); font-size: 12.5px; line-height: 1.6;}
 
 /* ===== 모바일 햄버거 ===== */
@@ -221,13 +223,6 @@ input:focus, select:focus, textarea:focus {outline: none; border-color: var(--ac
 .recordTable .none {color: #94a3b8;}
 .emptyMsg {padding: 36px 0 28px; color: #94a3b8; text-align: center; line-height: 1.7; font-size: 13px;}
 
-.adm-toolbar {display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;}
-.adm-toolbar .syncState {font-size: 13px; line-height: 1.5; flex: 1 1 240px;}
-.syncState.ok {color: var(--success);}
-.syncState.syncing {color: var(--muted);}
-.syncState.offline, .syncState.auth, .syncState.nopass {color: var(--danger);}
-.adm-toolbar .btns {display: flex; gap: 8px; flex-wrap: wrap;}
-
 .adm-kv {display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 13px;}
 .adm-kv:last-of-type {border-bottom: 0;}
 .adm-kv b {font-size: 14px; text-align: right;}
@@ -277,8 +272,6 @@ input:focus, select:focus, textarea:focus {outline: none; border-color: var(--ac
     .adm-fields.cols3 {grid-template-columns: repeat(2, minmax(0, 1fr));}
     .syncChip em {display: none;}
     .syncChip {padding: 8px 10px;}
-    .adm-toolbar .btns {width: 100%;}
-    .adm-toolbar .btns .adm-btn {flex: 1 1 auto;}
 
     /* 기록 목록: 표 → 카드 */
     .adm-table-wrap {margin: 0; border-top: 0; overflow: visible;}
