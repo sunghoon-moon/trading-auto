@@ -1,6 +1,7 @@
 import './BuyShots.css';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { captureElement, sleep } from './capture';
+import FitScale from './FitScale';
 import { buildQuote } from './priceFormat';
 
 const EMPTY_QUOTE = {
@@ -322,92 +323,129 @@ function BuyShots({ markets }) {
   };
 
   return (
-    <div className="ubWrap">
-      <div className="ubPreview">
-        <div className="ubPreviewItem">
-          <div className="ubPreviewLabel">PC · 일반</div>
-          <PcStage id="ubShotPcLight" theme="light" data={stageData} />
+    <div className="ubWrap adm-work">
+      <section className="adm-panel">
+        <div className="adm-panel-title">
+          입력
+          <small>PC 2장 + 모바일 1장이 저장됩니다</small>
         </div>
-        <div className="ubPreviewItem">
-          <div className="ubPreviewLabel">PC · 다크</div>
-          <PcStage id="ubShotPcDark" theme="dark" data={stageData} />
-        </div>
-        <div className="ubPreviewItem">
-          <div className="ubPreviewLabel">모바일 · 다크</div>
-          <MobileStage id="ubShotMobileDark" data={stageData} />
-        </div>
-      </div>
 
-      <div className="formWrap">
-        <div className="inputWrap suggestWrap" ref={suggestRef}>
-          <div className="label">코인명</div>
-          <div className="suggestField">
+        <div className="adm-fields cols2">
+          <div className="inputWrap suggestWrap full" ref={suggestRef}>
+            <div className="label">코인명</div>
+            <div className="suggestField">
+              <input
+                type="text"
+                value={coinName}
+                onChange={handleCoinChange}
+                onFocus={() => setShowSuggest(true)}
+                placeholder="예: 라그랑주 / LA"
+                autoComplete="off"
+              />
+              {showSuggest && filtered.length > 0 && (
+                <ul className="suggestList">
+                  {filtered.map((m) => (
+                    <li key={m.market} onClick={() => pickCoin(m)}>
+                      <strong>{m.koreanName}</strong>
+                      <span>{m.ticker}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+
+          <div className="inputWrap full">
+            <div className="label">티커(영문)</div>
             <input
               type="text"
-              value={coinName}
-              onChange={handleCoinChange}
-              onFocus={() => setShowSuggest(true)}
-              placeholder="예: 라그랑주 / LA"
-              autoComplete="off"
+              value={ticker}
+              onChange={(e) => setTicker(e.target.value.toUpperCase())}
+              placeholder="자동 입력 / 수동 수정 가능"
             />
-            {showSuggest && filtered.length > 0 && (
-              <ul className="suggestList">
-                {filtered.map((m) => (
-                  <li key={m.market} onClick={() => pickCoin(m)}>
-                    <strong>{m.koreanName}</strong>
-                    <span>{m.ticker}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
           </div>
+
+          <div className="inputWrap">
+            <div className="label">현재가</div>
+            <input
+              type="text"
+              inputMode="decimal"
+              value={price}
+              onChange={onlyNumber(setPrice)}
+            />
+          </div>
+
+          <div className="inputWrap">
+            <div className="label">기준가(전일 종가)</div>
+            <input
+              type="text"
+              inputMode="decimal"
+              value={basePrice}
+              onChange={onlyNumber(setBasePrice)}
+            />
+          </div>
+
+          <div className="full">
+            <button
+              type="button"
+              className="adm-btn sm"
+              disabled={!knownMarket}
+              onClick={() => knownMarket && loadBase(knownMarket.ticker)}
+            >
+              기준가 다시 불러오기
+            </button>
+          </div>
+
+          <label className="ubCheck full">
+            <input
+              type="checkbox"
+              checked={badge}
+              onChange={(e) => setBadge(e.target.checked)}
+            />
+            <span>‘위’ 배지 표시 (주의 항목이 있는 종목은 자동 체크)</span>
+          </label>
         </div>
 
-        <div className="inputWrap">
-          <div className="label">티커(영문)</div>
-          <input
-            type="text"
-            value={ticker}
-            onChange={(e) => setTicker(e.target.value.toUpperCase())}
-            placeholder="자동 입력 / 수동 수정 가능"
-          />
-        </div>
-
-        <div className="inputWrap">
-          <div className="label">현재가</div>
-          <input type="text" value={price} onChange={onlyNumber(setPrice)} />
-        </div>
-
-        <div className="inputWrap">
-          <div className="label">기준가(전일 종가)</div>
-          <input type="text" value={basePrice} onChange={onlyNumber(setBasePrice)} />
+        <div className="btnRow">
           <button
             type="button"
-            className="ubSmallBtn"
-            disabled={!knownMarket}
-            onClick={() => knownMarket && loadBase(knownMarket.ticker)}
+            className="adm-btn primary block"
+            onClick={handleGenerate}
+            disabled={busy}
           >
-            다시 불러오기
-          </button>
-        </div>
-
-        <label className="ubCheck">
-          <input
-            type="checkbox"
-            checked={badge}
-            onChange={(e) => setBadge(e.target.checked)}
-          />
-          <span>‘위’ 배지 표시 (주의 항목이 있는 종목은 자동 체크)</span>
-        </label>
-
-        <div className="inputWrap">
-          <button type="button" onClick={handleGenerate} disabled={busy}>
             {busy ? '생성 중…' : '이미지 3장 생성'}
           </button>
         </div>
 
-        {status && <div className="statusMsg">{status}</div>}
-      </div>
+        {status && <div className="adm-notice ubStatus">{status}</div>}
+      </section>
+
+      <section className="adm-panel previewPanel">
+        <div className="adm-panel-title">
+          미리보기
+          <small>저장되는 이미지와 같은 모양입니다</small>
+        </div>
+        <div className="ubPreview">
+          <div className="ubPreviewItem ubPreviewPc">
+            <div className="ubPreviewLabel">PC · 일반</div>
+            <FitScale width={360}>
+              <PcStage id="ubShotPcLight" theme="light" data={stageData} />
+            </FitScale>
+          </div>
+          <div className="ubPreviewItem ubPreviewPc">
+            <div className="ubPreviewLabel">PC · 다크</div>
+            <FitScale width={360}>
+              <PcStage id="ubShotPcDark" theme="dark" data={stageData} />
+            </FitScale>
+          </div>
+          <div className="ubPreviewItem ubPreviewMobile">
+            <div className="ubPreviewLabel">모바일 · 다크</div>
+            <FitScale width={831}>
+              <MobileStage id="ubShotMobileDark" data={stageData} />
+            </FitScale>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

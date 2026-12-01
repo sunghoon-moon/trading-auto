@@ -11,22 +11,39 @@ export async function captureElement(element, filename) {
   await document.fonts.ready;
   await sleep(50);
 
-  const { width, height } = element.getBoundingClientRect();
+  // 화면에서 축소(FitScale)돼 있어도 실제 이미지는 원래 크기여야 하므로
+  // 변환이 적용되지 않는 레이아웃 크기를 쓴다.
+  const width = element.offsetWidth;
+  const height = element.offsetHeight;
   const canvas = await html2canvas(element, {
     scale: 2,
-    width: Math.round(width),
-    height: Math.round(height),
+    width,
+    height,
     useCORS: true,
     backgroundColor: null,
     removeContainer: true,
     logging: false,
-    // 캡처용 복제 DOM에만 'ubCapture' 클래스를 붙인다.
-    // html2canvas는 텍스트 baseline을 브라우저보다 아래로 그리므로(폰트 크기에 비례),
-    // 이 클래스에서만 텍스트를 위로 보정한다. (화면 미리보기는 그대로)
+    // 캡처용 복제 DOM에만 적용하는 보정
     onclone: (clonedDoc) => {
       if (!element.id) return;
       const cloned = clonedDoc.getElementById(element.id);
-      if (cloned) cloned.classList.add('ubCapture');
+      if (!cloned) return;
+
+      // html2canvas는 텍스트 baseline을 브라우저보다 아래로 그리므로(폰트 크기에 비례),
+      // 'ubCapture' 클래스에서만 텍스트를 위로 보정한다. (화면 미리보기는 그대로)
+      cloned.classList.add('ubCapture');
+
+      // 화면용 축소/잘림 해제 (조상 요소의 transform, overflow)
+      let node = cloned.parentElement;
+      while (node && node !== clonedDoc.documentElement) {
+        node.style.transform = 'none';
+        node.style.overflow = 'visible';
+        if (node.hasAttribute('data-fitscale')) {
+          node.style.height = 'auto';
+          node.style.maxWidth = 'none';
+        }
+        node = node.parentElement;
+      }
     },
   });
 

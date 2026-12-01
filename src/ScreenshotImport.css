@@ -1,9 +1,25 @@
-.shotImport {margin-bottom: 16px;}
-.shotPreview {display: block; max-width: 100%; max-height: 260px; margin: 8px 0; border: 1px solid #ddd;}
-.shotGrid {display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin-top: 8px;}
-.shotChecks {margin-top: 8px;}
-.shotOk {color: #2e7d32;}
-.shotNg {color: #c62828;}
-.shotMsg {margin-top: 8px; color: #333;}
-.shotOcr {margin-top: 8px; color: #666;}
-.shotOcr pre {white-space: pre-wrap; word-break: break-all;}
+.shotImport.dragging {outline: 2px dashed var(--accent); outline-offset: -2px; background: var(--accent-soft);}
+.shotDropHint {margin-bottom: 12px; color: var(--muted); font-size: 13px; line-height: 1.5;}
+.shotImport.dragging .shotDropHint {color: var(--accent); font-weight: 700;}
+.shotImport input[type="file"] {
+    width: 100%; padding: 8px; border: 1px dashed #b8c4d6; border-radius: 8px; background: #f9fafb;
+    font-size: 13px; color: var(--muted);
+}
+.shotImport input[type="file"]::file-selector-button {
+    margin-right: 10px; padding: 7px 14px; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--surface); color: var(--text); font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.shotPreview {display: block; max-width: 100%; max-height: 260px; margin: 12px 0 4px; border: 1px solid var(--line); border-radius: 8px;}
+.shotGrid {display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 14px;}
+.shotChecks {margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: #f7f9fc; font-size: 13px; line-height: 1.7;}
+.shotOk {color: var(--success);}
+.shotNg {color: var(--danger);}
+.shotMsg {margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); font-size: 13px; font-weight: 600; line-height: 1.5;}
+.shotOcr {margin-top: 12px; color: var(--muted); font-size: 13px;}
+.shotOcr summary {cursor: pointer;}
+.shotOcr pre {margin-top: 8px; padding: 10px; border-radius: 8px; background: #f7f9fc; white-space: pre-wrap; word-break: break-all; font-size: 12px;}
+
+/* 터치 기기에서는 드래그 안내가 의미 없으므로 숨김 */
+@media (hover: none) {
+    .shotDropHint {display: none;}
+}

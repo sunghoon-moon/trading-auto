@@ -39,6 +39,7 @@ export default function ScreenshotImport({ markets, records, onAdd }) {
     const [autoOk, setAutoOk] = useState(null); // true 자동 검증 통과 / false 실패 / null 아직 없음
     const [ocrText, setOcrText] = useState('');
     const [message, setMessage] = useState('');
+    const [dragging, setDragging] = useState(false);
     const inputRef = useRef(null);
 
     useEffect(() => {
@@ -50,8 +51,7 @@ export default function ScreenshotImport({ markets, records, onAdd }) {
     const checks = useMemo(() => checkConsistency(form), [form]);
     const hasForm = autoOk !== null || Object.values(form).some((v) => v !== '');
 
-    const handleFile = (e) => {
-        const picked = e.target.files && e.target.files[0];
+    const loadFile = (picked) => {
         if (!picked) return;
         setFile(picked);
         setPreviewUrl(URL.createObjectURL(picked));
@@ -59,6 +59,40 @@ export default function ScreenshotImport({ markets, records, onAdd }) {
         setAutoOk(null);
         setOcrText('');
         setMessage('');
+    };
+
+    const handleFile = (e) => {
+        loadFile(e.target.files && e.target.files[0]);
+    };
+
+    // 드래그 앤 드롭 (PC)
+    const hasFiles = (e) => Array.from(e.dataTransfer.types || []).includes('Files');
+
+    const handleDragOver = (e) => {
+        if (busy || !hasFiles(e)) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+        setDragging(true);
+    };
+
+    const handleDragLeave = (e) => {
+        // 자식 요소로 이동할 때 깜빡이지 않도록 영역 밖으로 나갈 때만 해제
+        if (e.currentTarget.contains(e.relatedTarget)) return;
+        setDragging(false);
+    };
+
+    const handleDrop = (e) => {
+        if (!hasFiles(e)) return;
+        e.preventDefault();
+        setDragging(false);
+        if (busy) return;
+        const dropped = Array.from(e.dataTransfer.files || []).find((f) => f.type.startsWith('image/'));
+        if (!dropped) {
+            setMessage('이미지 파일만 놓을 수 있습니다.');
+            return;
+        }
+        if (inputRef.current) inputRef.current.value = '';
+        loadFile(dropped);
     };
 
     const handleRecognize = async () => {
@@ -142,8 +176,16 @@ export default function ScreenshotImport({ markets, records, onAdd }) {
     };
 
     return (
-        <div className="refreshBox shotImport">
-            <div className="refreshTitle">스크린샷으로 기록 추가</div>
+        <div
+            className={`adm-panel shotImport${dragging ? ' dragging' : ''}`}
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
+        >
+            <div className="adm-panel-title">스크린샷으로 기록 추가</div>
+            <div className="shotDropHint">
+                {dragging ? '여기에 놓으세요' : '수익률 화면 이미지를 이 영역으로 끌어다 놓거나 아래에서 파일을 선택하세요.'}
+            </div>
 
             <div className="inputWrap">
                 <input
@@ -158,7 +200,12 @@ export default function ScreenshotImport({ markets, records, onAdd }) {
             {previewUrl && <img className="shotPreview" src={previewUrl} alt="업로드한 수익률 화면" />}
 
             <div className="btnRow">
-                <button type="button" onClick={handleRecognize} disabled={!file || busy}>
+                <button
+                    type="button"
+                    className="adm-btn primary"
+                    onClick={handleRecognize}
+                    disabled={!file || busy}
+                >
                     {busy ? `인식 중… ${progress}%` : '인식하기'}
                 </button>
             </div>
@@ -190,7 +237,7 @@ export default function ScreenshotImport({ markets, records, onAdd }) {
                     )}
 
                     <div className="btnRow">
-                        <button type="button" onClick={handleAdd} disabled={busy}>
+                        <button type="button" className="adm-btn primary" onClick={handleAdd} disabled={busy}>
                             기록에 추가
                         </button>
                     </div>

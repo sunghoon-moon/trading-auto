@@ -1,13 +1,13 @@
 /* ===== 매수 자료 탭 ===== */
-.ubWrap {display: flex; flex-direction: column; gap: 16px; padding: 10px;}
-.ubPreview {display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px;}
-.ubPreviewItem {display: flex; flex-direction: column; gap: 6px;}
-.ubPreviewLabel {font-size: 12px; color: #666;}
-.ubWrap .formWrap {padding: 0;}
-.ubCheck {display: flex; align-items: center; gap: 6px; cursor: pointer;}
-.ubCheck input {width: 16px; height: 16px;}
-.ubSmallBtn {min-height: 32px; padding: 4px 10px; cursor: pointer; white-space: nowrap;}
-.ubSmallBtn:disabled {opacity: 0.5; cursor: not-allowed;}
+.ubPreview {display: flex; flex-wrap: wrap; align-items: flex-start; gap: 18px 16px;}
+.ubPreviewItem {display: flex; flex-direction: column; gap: 6px; min-width: 0;}
+.ubPreviewPc {flex: 1 1 240px; max-width: 360px;}
+.ubPreviewMobile {flex: 1 1 100%; max-width: 831px;}
+.ubPreviewLabel {font-size: 12px; font-weight: 600; color: var(--muted);}
+.ubCheck {display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px;}
+.ubCheck input {width: 18px; height: 18px; flex: none;}
+.ubCheck span {font-size: 13px; line-height: 1.4;}
+.ubStatus {margin: 14px 0 0;}
 
 /* ===== 공통: 전역 font-family !important 를 이겨야 한다 ===== */
 .ubPc, .ubPc *, .ubM, .ubM * {font-family: Roboto, 'Noto Sans KR', sans-serif !important; font-style: normal;}

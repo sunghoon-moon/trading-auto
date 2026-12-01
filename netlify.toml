@@ -5,6 +5,10 @@
 [build.environment]
     NODE_VERSION = "20"
 
+# 기기 간 기록 동기화 API (Netlify Blobs)
+[functions]
+    directory = "netlify/functions"
+
 # 업비트 API CORS 우회 (브라우저에서 /api/upbit/* 호출 시)
 [[redirects]]
     from = "/api/upbit/*"
