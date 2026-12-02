@@ -160,9 +160,10 @@ function MobileStage({ id, data }) {
             <span>위</span>
           </span>
         )}
-        <strong className="ubM__name">
-          {name} ({ticker}/KRW)
-        </strong>
+        <div className="ubM__titles">
+          <strong className="ubM__name">{name}</strong>
+          <span className="ubM__ticker">{ticker}/KRW</span>
+        </div>
         <Triangle dir="down" className="ubM__drop" width={24} height={15} />
       </div>
 
