@@ -684,40 +684,49 @@ function App() {
         </small>
       </div>
 
-      <div className="btnRow">
-        <button
-          type="button"
-          className={`adm-btn ${surgeMode === 'spike' ? 'primary' : ''}`}
-          onClick={() => setSurgeMode('spike')}
-        >
-          단기 슈팅 (오늘·어제){surgeCheckedAt ? ` (${surgeSpikeList.length})` : ''}
-        </button>
-        <button
-          type="button"
-          className={`adm-btn ${surgeMode === 'week' ? 'primary' : ''}`}
-          onClick={() => setSurgeMode('week')}
-        >
-          7일 급등{surgeCheckedAt ? ` (${surgeWeekList.length})` : ''}
-        </button>
-        <button
-          type="button"
-          className="adm-btn primary"
-          onClick={handleSurgeScan}
-          disabled={surgeLoading || generating}
-        >
-          {surgeLoading ? '조회 중…' : '급등 코인 조회'}
-        </button>
-        {surgeCheckedAt && !surgeLoading && (
-          <span className="surgeMeta">
-            조회 {formatDateTime(surgeCheckedAt)} · 확인 {surgeSummary.checked}/{surgeSummary.total} · 실패{' '}
-            {surgeSummary.failed}
-          </span>
-        )}
-        {surgeLoading && surgeProgress && surgeProgress.total > 0 && (
-          <span className="surgeMeta">
-            {surgeProgress.done} / {surgeProgress.total}
-          </span>
-        )}
+      <div className="surgeToolbar">
+        <div className="surgeTabs" role="tablist" aria-label="급등 기준 선택">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={surgeMode === 'spike'}
+            className={surgeMode === 'spike' ? 'is-on' : ''}
+            onClick={() => setSurgeMode('spike')}
+          >
+            단기 슈팅 (오늘·어제){surgeCheckedAt ? ` (${surgeSpikeList.length})` : ''}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={surgeMode === 'week'}
+            className={surgeMode === 'week' ? 'is-on' : ''}
+            onClick={() => setSurgeMode('week')}
+          >
+            7일 급등{surgeCheckedAt ? ` (${surgeWeekList.length})` : ''}
+          </button>
+        </div>
+
+        <div className="surgeActions">
+          <button
+            type="button"
+            className="adm-btn primary"
+            onClick={handleSurgeScan}
+            disabled={surgeLoading || generating}
+          >
+            {surgeLoading ? '조회 중…' : '급등 코인 조회'}
+          </button>
+          {surgeCheckedAt && !surgeLoading && (
+            <span className="surgeMeta">
+              조회 {formatDateTime(surgeCheckedAt)} · 확인 {surgeSummary.checked}/{surgeSummary.total} · 실패{' '}
+              {surgeSummary.failed}
+            </span>
+          )}
+          {surgeLoading && surgeProgress && surgeProgress.total > 0 && (
+            <span className="surgeMeta">
+              {surgeProgress.done} / {surgeProgress.total}
+            </span>
+          )}
+        </div>
       </div>
 
       {activeSurgeList.length > 0 && (
