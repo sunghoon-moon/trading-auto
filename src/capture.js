@@ -44,6 +44,8 @@ export async function captureElement(element, filename) {
         }
         node = node.parentElement;
       }
+
+      isolateCapture(clonedDoc, cloned);
     },
   });
 
@@ -60,6 +62,25 @@ export async function captureElement(element, filename) {
   link.href = dataUrl;
   link.download = filename;
   link.click();
+}
+
+/**
+ * 캡처 영역 밖의 요소(고정 패널, 상단 바, 다른 카드 등)가 겹쳐서 이미지에 섞이지 않도록
+ * 복제 DOM에서 숨긴다. (조상 요소는 레이아웃 유지를 위해 그대로 둔다)
+ */
+function isolateCapture(clonedDoc, cloned) {
+  const keep = new Set();
+  let n = cloned;
+  while (n) {
+    keep.add(n);
+    n = n.parentElement;
+  }
+  cloned.querySelectorAll('*').forEach((el) => keep.add(el));
+
+  clonedDoc.body.querySelectorAll('*').forEach((el) => {
+    if (!keep.has(el)) el.style.setProperty('visibility', 'hidden', 'important');
+  });
+
 }
 
 export function isIOS() {
