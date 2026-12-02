@@ -107,7 +107,9 @@ function PcStage({ id, theme, data }) {
         </div>
         {badge && (
           <div className="ubPc__caution">
-            <span className="ubBadge">위</span>
+            <span className="ubBadge">
+              <span>위</span>
+            </span>
           </div>
         )}
         <span className="ubPc__arrow">
@@ -153,7 +155,11 @@ function MobileStage({ id, data }) {
       </div>
 
       <div className="ubM__head">
-        {badge && <span className="ubM__badge">위</span>}
+        {badge && (
+          <span className="ubM__badge">
+            <span>위</span>
+          </span>
+        )}
         <strong className="ubM__name">
           {name} ({ticker}/KRW)
         </strong>

@@ -71,6 +71,8 @@
 .ubPc.ubCapture .ubPc__first em {position: relative; top: -4px;}
 .ubPc.ubCapture .ubPc__sub strong {position: relative; top: -5px;}
 .ubPc.ubCapture .ubPc__tri {top: 10px;}
+.ubPc.ubCapture .ubBadge span {position: relative; top: -2.5px;}
+.ubM.ubCapture .ubM__badge span {position: relative; top: -5px;}
 
 .ubPc__market.even strong, .ubPc__market.even em {color: var(--text);}
 .ubPc__market.up strong, .ubPc__market.up em {color: var(--up);}
