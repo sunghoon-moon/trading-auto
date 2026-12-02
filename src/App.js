@@ -471,7 +471,7 @@ function App() {
     }
   };
 
-  // 급등 코인으로 이미지 생성: 매수가 = 7일 전 종가, 매수금액은 무작위, 기록은 저장하지 않음
+  // 급등 코인으로 이미지 생성: 매수가 = 7일 최저가 (목록의 상승률과 이미지의 수익률이 같도록), 매수금액은 무작위, 기록은 저장하지 않음
   const handleSurgeGenerate = async (item) => {
     if (generating) return;
     setGenerating(true);
@@ -479,8 +479,8 @@ function App() {
     try {
       const cur = await fetchCurrentPrice(item.market);
       const amount = randomBuyAmount();
-      const holdings = amount / item.start;
-      const calc = buildCalc(item.start, cur, amount, holdings);
+      const holdings = amount / item.low7;
+      const calc = buildCalc(item.low7, cur, amount, holdings);
       applySnapshot({
         name: item.koreanName,
         symbol: item.ticker,
