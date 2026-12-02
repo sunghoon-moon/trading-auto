@@ -12,6 +12,7 @@ import { MAX_RECORDS } from './recordsStore';
 
 const NAV = [
   { key: 'create', label: '신규 생성', path: '/create' },
+  { key: 'surge', label: '급등 코인 조회', path: '/surge' },
   { key: 'records', label: '생성 기록·최신화', path: '/records' },
   { key: 'buy', label: '매수 자료 생성', path: '/buy' },
 ];
@@ -127,7 +128,9 @@ function App() {
   const [generating, setGenerating] = useState(false);
 
   // 급등 코인 조회 (저장하지 않음, 버튼을 눌렀을 때만 조회)
-  const [surgeList, setSurgeList] = useState([]);
+  const [surgeMode, setSurgeMode] = useState('spike');
+  const [surgeSpikeList, setSurgeSpikeList] = useState([]);
+  const [surgeWeekList, setSurgeWeekList] = useState([]);
   const [surgeLoading, setSurgeLoading] = useState(false);
   const [surgeProgress, setSurgeProgress] = useState(null);
   const [surgeCheckedAt, setSurgeCheckedAt] = useState('');
@@ -443,10 +446,11 @@ function App() {
     setSurgeProgress({ done: 0, total: 0 });
     setStatus('급등 코인 조회 중… (종목 수에 따라 수십 초 걸릴 수 있습니다)');
     try {
-      const { items, partial, failed, checked, total } = await scanSurges({
+      const { spikeItems, weekItems, partial, failed, checked, total } = await scanSurges({
         onProgress: (done, total) => setSurgeProgress({ done, total }),
       });
-      setSurgeList(items);
+      setSurgeSpikeList(spikeItems);
+      setSurgeWeekList(weekItems);
       setSurgePartial(partial);
       setSurgeSummary({ checked, total, failed });
       setSurgeCheckedAt(new Date().toISOString());
@@ -455,8 +459,10 @@ function App() {
         : failed > 0
           ? ` (${failed}개 종목은 조회에 실패해 제외됐습니다)`
           : '';
-      if (items.length > 0) {
-        setStatus(`급등 코인 ${items.length}개를 찾았습니다. (기록에는 저장되지 않습니다)${note}`);
+      if (spikeItems.length > 0 || weekItems.length > 0) {
+        setStatus(
+          `단기 슈팅 ${spikeItems.length}개 · 7일 급등 ${weekItems.length}개를 찾았습니다. (기록에는 저장되지 않습니다)${note}`
+        );
       } else if (partial) {
         setStatus(`조회가 중간에 멈춰 결과를 확인하지 못했습니다.${note} 잠시 후 다시 조회해 주세요.`);
       } else {
@@ -471,16 +477,19 @@ function App() {
     }
   };
 
-  // 급등 코인으로 이미지 생성: 매수가 = 7일 최저가 (목록의 상승률과 이미지의 수익률이 같도록), 매수금액은 무작위, 기록은 저장하지 않음
+  // 급등 코인으로 이미지 생성:
+  //   - 단기 슈팅: 매수가 = 해당 날 저가, 현재가 = 해당 날 고가 (현재가 조회 불필요)
+  //   - 7일 급등: 매수가 = 7일 최저가, 현재가 = 최신 현재가
   const handleSurgeGenerate = async (item) => {
     if (generating) return;
     setGenerating(true);
-    setStatus(`${item.koreanName} 최신 현재가 확인 중…`);
+    const isSpike = item.mode === 'spike';
+    setStatus(isSpike ? `${item.koreanName} 이미지 생성 중…` : `${item.koreanName} 최신 현재가 확인 중…`);
     try {
-      const cur = await fetchCurrentPrice(item.market);
+      const sellPrice = isSpike ? item.targetPrice : await fetchCurrentPrice(item.market);
       const amount = randomBuyAmount();
-      const holdings = amount / item.low7;
-      const calc = buildCalc(item.low7, cur, amount, holdings);
+      const holdings = amount / item.buyPrice;
+      const calc = buildCalc(item.buyPrice, sellPrice, amount, holdings);
       applySnapshot({
         name: item.koreanName,
         symbol: item.ticker,
@@ -488,7 +497,8 @@ function App() {
       });
       await fitHoldingsFont();
       const safeName = item.koreanName.replace(/[\\/:*?"<>|]/g, '_');
-      await captureOnce(`${safeName}_급등_${item.ticker}.png`);
+      const tag = isSpike ? '슈팅' : '급등';
+      await captureOnce(`${safeName}_${tag}_${item.ticker}.png`);
       setStatus(
         `${item.koreanName} 이미지 저장 완료 — 매수금액 ${formatIntegerKrw(amount)}원 기준 (기록에는 저장 안 함)`
       );
@@ -659,17 +669,36 @@ function App() {
     </section>
   );
 
+  const activeSurgeList = surgeMode === 'spike' ? surgeSpikeList : surgeWeekList;
+  const minRisePct = Math.round(SURGE_MIN_RISE * 100);
+  const minTradeEok = SURGE_MIN_TRADE_VALUE / 100000000;
+
   const surgePanel = (
     <section className="adm-panel surgePanel">
       <div className="adm-panel-title">
-        급등 코인 (최근 7일)
+        {surgeMode === 'spike' ? '단기 슈팅 (오늘·어제)' : '7일 급등'}
         <small>
-          7일 최저가 대비 +{Math.round(SURGE_MIN_RISE * 100)}% 이상 · 24시간 거래대금{' '}
-          {SURGE_MIN_TRADE_VALUE / 100000000}억 원 이상
+          {surgeMode === 'spike'
+            ? `오늘·어제 저가 대비 고가 +${minRisePct}% 이상 · 24시간 거래대금 ${minTradeEok}억 원 이상`
+            : `7일 최저가 대비 현재가 +${minRisePct}% 이상 · 24시간 거래대금 ${minTradeEok}억 원 이상`}
         </small>
       </div>
 
       <div className="btnRow">
+        <button
+          type="button"
+          className={`adm-btn ${surgeMode === 'spike' ? 'primary' : ''}`}
+          onClick={() => setSurgeMode('spike')}
+        >
+          단기 슈팅 (오늘·어제){surgeCheckedAt ? ` (${surgeSpikeList.length})` : ''}
+        </button>
+        <button
+          type="button"
+          className={`adm-btn ${surgeMode === 'week' ? 'primary' : ''}`}
+          onClick={() => setSurgeMode('week')}
+        >
+          7일 급등{surgeCheckedAt ? ` (${surgeWeekList.length})` : ''}
+        </button>
         <button
           type="button"
           className="adm-btn primary"
@@ -681,7 +710,7 @@ function App() {
         {surgeCheckedAt && !surgeLoading && (
           <span className="surgeMeta">
             조회 {formatDateTime(surgeCheckedAt)} · 확인 {surgeSummary.checked}/{surgeSummary.total} · 실패{' '}
-            {surgeSummary.failed} · 조건 {surgeList.length}개
+            {surgeSummary.failed}
           </span>
         )}
         {surgeLoading && surgeProgress && surgeProgress.total > 0 && (
@@ -691,30 +720,35 @@ function App() {
         )}
       </div>
 
-      {surgeList.length > 0 && (
+      {activeSurgeList.length > 0 && (
         <div className="adm-table-wrap">
           <table className="recordTable">
             <thead>
               <tr>
                 <th>코인</th>
                 <th>상승률</th>
-                <th>현재가</th>
-                <th>7일 최저가</th>
+                <th>{surgeMode === 'spike' ? '슈팅 고가' : '현재가'}</th>
+                <th>{surgeMode === 'spike' ? '슈팅 저가' : '7일 최저가'}</th>
                 <th>24h 거래대금</th>
                 <th>이미지</th>
               </tr>
             </thead>
             <tbody>
-              {surgeList.map((item) => (
+              {activeSurgeList.map((item) => (
                 <tr key={item.market}>
                   <td data-label="코인" className="name">
                     {item.koreanName} <small>({item.ticker})</small>
+                    {item.spikeDate && <small> · {item.spikeDate}</small>}
                   </td>
                   <td data-label="상승률" className="rate">
                     +{(item.rise * 100).toFixed(1)}%
                   </td>
-                  <td data-label="현재가">{formatAvgPrice(item.cur)}</td>
-                  <td data-label="7일 최저가">{formatAvgPrice(item.low7)}</td>
+                  <td data-label={surgeMode === 'spike' ? '슈팅 고가' : '현재가'}>
+                    {formatAvgPrice(item.targetPrice)}
+                  </td>
+                  <td data-label={surgeMode === 'spike' ? '슈팅 저가' : '7일 최저가'}>
+                    {formatAvgPrice(item.buyPrice)}
+                  </td>
                   <td data-label="24h 거래대금">
                     {Math.round(item.tradeValue / 100000000).toLocaleString('ko-KR')}억
                   </td>
@@ -735,7 +769,7 @@ function App() {
         </div>
       )}
 
-      {surgeCheckedAt && !surgeLoading && surgeList.length === 0 && (
+      {surgeCheckedAt && !surgeLoading && activeSurgeList.length === 0 && (
         <div className="emptyMsg">
           {surgePartial
             ? '조회가 중간에 멈춰 결과를 확인하지 못했습니다. 잠시 후 다시 조회해 주세요.'
@@ -814,10 +848,15 @@ function App() {
             <BuyShots markets={markets} active={tab === 'buy'} />
           </div>
 
+          {tab === 'surge' && (
+            <div className="adm-stack">
+              {surgePanel}
+              {preview}
+            </div>
+          )}
+
           {tab === 'create' && (
             <div className="adm-stack">
-            {surgePanel}
-
               <div className="adm-work">
                 <section className="adm-panel">
                   <div className="adm-panel-title">

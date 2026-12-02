@@ -1,9 +1,11 @@
 // 급등 코인 조회 (저장하지 않고, 버튼을 눌렀을 때만 업비트 공개 시세를 조회한다)
 //
-// 기준
-//   - 최근 7일 안의 최저가 대비 현재가가 minRise 이상 오른 원화(KRW) 마켓 코인
-//   - 24시간 거래대금이 minTradeValue 이상 (너무 거래가 적은 코인 제외)
-//   - 이미지의 매수가 = 7일 최저가 (이미지 수익률 = 목록 상승률과 같은 값)
+// 두 가지 기준을 한 번의 조회로 함께 계산한다.
+//   1) 단기 슈팅 (오늘·어제): 최근 2일 중 하루라도 저가 대비 고가가 minRise 이상 튄 코인 (윗꼬리 포함)
+//      - 이미지 생성: 매수가 = 해당 날 저가, 현재가 = 해당 날 고가
+//   2) 7일 급등: 최근 7일 최저가 대비 현재가가 minRise 이상 오른 코인
+//      - 이미지 생성: 매수가 = 7일 최저가, 현재가 = 최신 현재가
+//   - 공통: 24시간 거래대금이 minTradeValue 이상 (너무 거래가 적은 코인 제외)
 
 export const SURGE_MIN_RISE = 0.2; // +20%
 export const SURGE_MIN_TRADE_VALUE = 1_000_000_000; // 24시간 거래대금 10억 원
@@ -51,8 +53,8 @@ async function request(path) {
 }
 
 /**
- * 급등 코인 목록을 조회한다.
- * @returns {Promise<{items: Array<{market: string, ticker: string, koreanName: string, cur: number, low7: number, start: number, rise: number, tradeValue: number}>, partial: boolean, failed: number, checked: number, total: number}>}
+ * 급등 코인 목록을 조회한다. (단기 슈팅 + 7일 급등을 한 번에 계산)
+ * @returns {Promise<{spikeItems: Array, weekItems: Array, partial: boolean, failed: number, checked: number, total: number}>}
  *   checked: 일봉 조회에 성공한 종목 수, total: 조회 대상 종목 수 (거래대금 하한 통과)
  *   partial: 연속 실패·시간 제한 때문에 끝까지 못 돌았을 때 true
  */
@@ -82,7 +84,8 @@ export async function scanSurges({
         .filter((t) => t.acc_trade_price_24h >= minTradeValue)
         .sort((a, b) => b.acc_trade_price_24h - a.acc_trade_price_24h);
 
-    const items = [];
+    const spikeItems = [];
+    const weekItems = [];
     let failed = 0;
     let checked = 0;
     let consecutiveFail = 0;
@@ -98,29 +101,59 @@ export async function scanSurges({
         await sleep(THROTTLE_MS);
 
         try {
-            // candles[0] = 오늘, candles[7] = 7일 전
+            // candles[0] = 오늘, candles[1] = 어제, candles[7] = 7일 전
             const candles = await request(`/candles/days?market=${t.market}&count=8`);
             checked += 1;
             consecutiveFail = 0;
-            if (!Array.isArray(candles) || candles.length < 8) continue; // 신규 상장 등 기간 부족
+            if (!Array.isArray(candles) || candles.length < 2) continue;
 
-            const low7 = Math.min(...candles.slice(0, 7).map((c) => c.low_price));
-            const start = candles[7].trade_price;
-            const cur = t.trade_price;
-            if (!(low7 > 0) || !(start > 0)) continue;
+            const base = {
+                market: t.market,
+                ticker: t.market.replace('KRW-', ''),
+                koreanName: nameOf[t.market] || t.market,
+                cur: t.trade_price,
+                tradeValue: t.acc_trade_price_24h,
+            };
 
-            const rise = cur / low7 - 1;
-            if (rise >= minRise) {
-                items.push({
-                    market: t.market,
-                    ticker: t.market.replace('KRW-', ''),
-                    koreanName: nameOf[t.market] || t.market,
-                    cur,
-                    low7,
-                    start,
-                    rise,
-                    tradeValue: t.acc_trade_price_24h,
+            // (1) 단기 슈팅: 오늘·어제 중 저가 대비 고가 상승률이 가장 큰 날
+            let bestCandle = null;
+            let bestRise = -Infinity;
+            for (const c of candles.slice(0, 2)) {
+                if (!(c.low_price > 0) || !(c.high_price > 0)) continue;
+                const r = c.high_price / c.low_price - 1;
+                if (r > bestRise) {
+                    bestRise = r;
+                    bestCandle = c;
+                }
+            }
+            if (bestCandle && bestRise >= minRise) {
+                spikeItems.push({
+                    ...base,
+                    mode: 'spike',
+                    buyPrice: bestCandle.low_price,
+                    targetPrice: bestCandle.high_price,
+                    spikeDate: (bestCandle.candle_date_time_kst || '').slice(5, 10),
+                    rise: bestRise,
                 });
+            }
+
+            // (2) 7일 급등: 최근 7일 최저가 대비 현재가
+            if (candles.length >= 8) {
+                const low7 = Math.min(...candles.slice(0, 7).map((c) => c.low_price));
+                const cur = t.trade_price;
+                if (low7 > 0 && cur > 0) {
+                    const rise = cur / low7 - 1;
+                    if (rise >= minRise) {
+                        weekItems.push({
+                            ...base,
+                            mode: 'week',
+                            buyPrice: low7,
+                            targetPrice: cur,
+                            low7,
+                            rise,
+                        });
+                    }
+                }
             }
         } catch (err) {
             // 한 코인 실패로 전체를 바로 멈추지는 않는다
@@ -135,7 +168,8 @@ export async function scanSurges({
 
     if (onProgress) onProgress(candidates.length, candidates.length);
     return {
-        items: items.sort((a, b) => b.rise - a.rise),
+        spikeItems: spikeItems.sort((a, b) => b.rise - a.rise),
+        weekItems: weekItems.sort((a, b) => b.rise - a.rise),
         partial,
         failed,
         checked,
