@@ -17,6 +17,9 @@
 .ubBadge > span {color: inherit; font-size: inherit; font-weight: inherit; line-height: 1;}
 /* 캡처 이미지에서만 '위' 글자를 위로 보정 (실측: 배지 안에서 글자가 아래로 치우침, 위 여백 10px / 아래 1px @2x) */
 .ubPc.ubCapture .ubBadge > span {position: relative; top: -2.25px;}
+/* 모바일 캡처 보정 (실측 @1.23x: 배지 중심 y=114, '위' 글자 중심 y=120.5 → 약 -5px, 이름 중심 y=125 → 약 -9px) */
+.ubM.ubCapture .ubM__badge > span {position: relative; top: -5px;}
+.ubM.ubCapture .ubM__name {position: relative; top: -9px;}
 
 .ubBadge {
     display: flex;
