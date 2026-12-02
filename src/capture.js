@@ -13,8 +13,14 @@ export async function captureElement(element, filename) {
 
   // 화면에서 축소(FitScale)돼 있어도 실제 이미지는 원래 크기여야 하므로
   // 변환이 적용되지 않는 레이아웃 크기를 쓴다.
+  // 배경 이미지 비율이 소수점으로 떨어질 때(예: 361.95px → offsetHeight 362px)
+  // 하단 1px 빈틈에 아티팩트가 생기지 않도록 내림(floor) 높이를 사용한다.
   const width = element.offsetWidth;
-  const height = element.offsetHeight;
+  const bgImg = element.querySelector(':scope > img');
+  const height =
+    bgImg && bgImg.naturalWidth > 0 && bgImg.naturalHeight > 0
+      ? Math.floor((width * bgImg.naturalHeight) / bgImg.naturalWidth)
+      : element.offsetHeight;
   const canvas = await html2canvas(element, {
     scale: 2,
     width,

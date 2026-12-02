@@ -17,7 +17,7 @@ table {border-collapse: collapse; width: 100%; table-layout: fixed;}
 
 /* ===== 이미지로 저장되는 영역 (수정 금지: 저장 이미지에 그대로 반영됨) ===== */
 .imgWrap {position: relative; width: 800px;}
-.imgWrap .img {position: relative;}
+.imgWrap .img {position: relative; background-color: #05111f; overflow: hidden;}
 .imgWrap .img img {width: 100%; display: block;}
 .imgWrap .img .option {position: absolute; display: flex; align-items: center; gap: 7px;}
 .imgWrap .img .option img {width: 43px; vertical-align: top; padding-top: 2px;}

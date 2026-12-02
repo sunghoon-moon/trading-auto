@@ -35,6 +35,23 @@ async function fetchPrevClose(ticker) {
   return Number.isFinite(value) ? value : null;
 }
 
+/** 실시간 현재가 단건 조회 (WebSocket 초기값 및 폴링 fallback용) */
+async function fetchTradePrice(ticker) {
+  const data = await fetchJson([
+    `https://api.upbit.com/v1/ticker?markets=KRW-${ticker}`,
+    `/api/upbit/ticker?markets=KRW-${ticker}`,
+  ]);
+  const value = data && data[0] && data[0].trade_price;
+  return Number.isFinite(value) ? value : null;
+}
+
+function formatLivePrice(value) {
+  if (!Number.isFinite(value)) return '-';
+  const [intPart, decPart] = String(value).split('.');
+  const formattedInt = Number(intPart).toLocaleString('ko-KR');
+  return decPart !== undefined ? `${formattedInt}.${decPart}` : formattedInt;
+}
+
 /** 로고는 CORS 헤더가 없어 동일 출처 프록시로 받아 dataURL로 변환 */
 async function loadLogo(ticker) {
   try {
@@ -168,11 +185,12 @@ function MobileStage({ id, data }) {
   );
 }
 
-function BuyShots({ markets }) {
+function BuyShots({ markets, active = true }) {
   const [coinName, setCoinName] = useState('');
   const [ticker, setTicker] = useState('');
   const [price, setPrice] = useState('');
   const [basePrice, setBasePrice] = useState('');
+  const [livePrice, setLivePrice] = useState(null);
   const [badge, setBadge] = useState(false);
   const [logo, setLogo] = useState('');
   const [showSuggest, setShowSuggest] = useState(false);
@@ -238,6 +256,86 @@ function BuyShots({ markets }) {
       clearTimeout(timer);
     };
   }, [knownMarket, loadBase]);
+
+  // 매수 자료 탭이 열려 있고 업비트 종목이 선택되면 실시간 현재가 구독 (WebSocket 우선, 실패 시 1초 폴링)
+  useEffect(() => {
+    if (!knownMarket) {
+      setLivePrice(null);
+      return undefined;
+    }
+    if (!active) return undefined;
+
+    const sym = knownMarket.ticker;
+    let cancelled = false;
+    let ws = null;
+    let pollTimer = null;
+    let lastUpdate = 0;
+
+    setLivePrice(null);
+
+    const startPolling = () => {
+      if (cancelled || pollTimer) return;
+      pollTimer = setInterval(async () => {
+        const val = await fetchTradePrice(sym);
+        if (!cancelled && val !== null) setLivePrice(val);
+      }, 1000);
+    };
+
+    (async () => {
+      const initial = await fetchTradePrice(sym);
+      if (!cancelled && initial !== null) setLivePrice(initial);
+    })();
+
+    try {
+      ws = new WebSocket('wss://api.upbit.com/websocket/v1');
+      ws.onopen = () => {
+        if (cancelled) {
+          ws.close();
+          return;
+        }
+        ws.send(
+          JSON.stringify([
+            { ticket: `buy-live-${Date.now()}` },
+            { type: 'ticker', codes: [`KRW-${sym}`] },
+          ])
+        );
+      };
+      ws.onmessage = async (event) => {
+        if (cancelled) return;
+        const now = Date.now();
+        if (now - lastUpdate < 900) return;
+        try {
+          const text =
+            typeof event.data === 'string'
+              ? event.data
+              : event.data instanceof Blob
+                ? await event.data.text()
+                : new TextDecoder('utf-8').decode(event.data);
+          const msg = JSON.parse(text);
+          if (Number.isFinite(msg.trade_price)) {
+            lastUpdate = now;
+            setLivePrice(msg.trade_price);
+          }
+        } catch (_) {
+          // 파싱 실패 무시
+        }
+      };
+      ws.onerror = () => startPolling();
+      ws.onclose = () => {
+        if (!cancelled) startPolling();
+      };
+    } catch (_) {
+      startPolling();
+    }
+
+    return () => {
+      cancelled = true;
+      if (pollTimer) clearInterval(pollTimer);
+      if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
+        ws.close();
+      }
+    };
+  }, [active, knownMarket]);
 
   const filtered = useMemo(() => {
     const q = coinName.trim().toLowerCase();
@@ -363,6 +461,27 @@ function BuyShots({ markets }) {
               onChange={(e) => setTicker(e.target.value.toUpperCase())}
               placeholder="자동 입력 / 수동 수정 가능"
             />
+          </div>
+
+          <div className="inputWrap full">
+            <div className="label">실시간 현재가</div>
+            <div className="ubLiveRow">
+              <div className="ubLivePrice">
+                {knownMarket
+                  ? livePrice !== null
+                    ? `${formatLivePrice(livePrice)} KRW`
+                    : '조회 중…'
+                  : '-'}
+              </div>
+              <button
+                type="button"
+                className="adm-btn sm"
+                disabled={livePrice === null}
+                onClick={() => livePrice !== null && setPrice(String(livePrice))}
+              >
+                현재가에 적용
+              </button>
+            </div>
           </div>
 
           <div className="inputWrap">

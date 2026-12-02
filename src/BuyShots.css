@@ -106,3 +106,6 @@
 .ubM__price.up, .ubM__chg.up {color: var(--m-up);}
 .ubM__price.down, .ubM__chg.down {color: var(--m-down);}
 .ubM__chg span {color: inherit; font-size: inherit; font-weight: inherit;}
+
+.ubLiveRow {display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; background: #f9fafb;}
+.ubLivePrice {font-size: 15px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums;}

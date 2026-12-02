@@ -798,7 +798,7 @@ function App() {
 
           {/* 입력값을 유지하려고 언마운트하지 않고 숨김 처리 */}
           <div style={{ display: tab === 'buy' ? 'block' : 'none' }}>
-            <BuyShots markets={markets} />
+            <BuyShots markets={markets} active={tab === 'buy'} />
           </div>
 
           {tab === 'create' && (
