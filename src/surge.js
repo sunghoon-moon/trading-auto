@@ -35,8 +35,9 @@ async function getJson(url) {
 }
 
 /**
- * 직접 호출이 막히면(CORS 등) 같은 출처의 프록시로 다시 시도한다.
- * 요청 제한(429)은 프록시도 똑같이 막히므로 바로 실패로 처리한다.
+ * 직접 호출이 막히면(CORS, 요청 제한 등) 같은 출처의 프록시로 다시 시도한다.
+ * 프록시는 서버가 대신 요청하므로 브라우저의 요청 제한과 별개다.
+ * 프록시까지 요청 제한(429)이면 더 이상 우회할 곳이 없으니 그때만 실패로 처리한다.
  */
 async function getFromAnyBase(path) {
     let lastErr = null;
@@ -44,8 +45,11 @@ async function getFromAnyBase(path) {
         try {
             return await getJson(`${base}${path}`);
         } catch (err) {
-            if (err instanceof RateLimitError) throw err;
             lastErr = err;
+            if (err instanceof RateLimitError && base !== UPBIT_BASES[UPBIT_BASES.length - 1]) {
+                continue;
+            }
+            if (err instanceof RateLimitError) throw err;
         }
     }
     throw lastErr;
