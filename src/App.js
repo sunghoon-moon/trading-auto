@@ -131,6 +131,8 @@ function App() {
   const [surgeLoading, setSurgeLoading] = useState(false);
   const [surgeProgress, setSurgeProgress] = useState(null);
   const [surgeCheckedAt, setSurgeCheckedAt] = useState('');
+  const [surgePartial, setSurgePartial] = useState(false);
+  const [surgeSummary, setSurgeSummary] = useState({ checked: 0, total: 0, failed: 0 });
 
   // 기록 / 최신화
   // 탭은 주소(/create, /records, /buy)와 함께 바뀐다. 새로고침해도 같은 탭이 유지된다.
@@ -441,21 +443,25 @@ function App() {
     setSurgeProgress({ done: 0, total: 0 });
     setStatus('급등 코인 조회 중… (종목 수에 따라 수십 초 걸릴 수 있습니다)');
     try {
-      const { items, partial, failed } = await scanSurges({
+      const { items, partial, failed, checked, total } = await scanSurges({
         onProgress: (done, total) => setSurgeProgress({ done, total }),
       });
       setSurgeList(items);
+      setSurgePartial(partial);
+      setSurgeSummary({ checked, total, failed });
       setSurgeCheckedAt(new Date().toISOString());
       const note = partial
-        ? ' (요청 제한·시간 제한으로 일부만 조회했습니다. 잠시 후 다시 조회해 주세요)'
+        ? ` (${checked}/${total}개만 확인하고 중간에 멈췄습니다)`
         : failed > 0
           ? ` (${failed}개 종목은 조회에 실패해 제외됐습니다)`
           : '';
-      setStatus(
-        items.length > 0
-          ? `급등 코인 ${items.length}개를 찾았습니다. (기록에는 저장되지 않습니다)${note}`
-          : `조건에 맞는 급등 코인이 없습니다.${note}`
-      );
+      if (items.length > 0) {
+        setStatus(`급등 코인 ${items.length}개를 찾았습니다. (기록에는 저장되지 않습니다)${note}`);
+      } else if (partial) {
+        setStatus(`조회가 중간에 멈춰 결과를 확인하지 못했습니다.${note} 잠시 후 다시 조회해 주세요.`);
+      } else {
+        setStatus(`조건에 맞는 급등 코인이 없습니다. (${checked}/${total}개 확인)${note}`);
+      }
     } catch (err) {
       console.error(err);
       setStatus('급등 코인 조회에 실패했습니다. 잠시 후 다시 시도해 주세요.');
@@ -673,7 +679,10 @@ function App() {
           {surgeLoading ? '조회 중…' : '급등 코인 조회'}
         </button>
         {surgeCheckedAt && !surgeLoading && (
-          <span className="surgeMeta">조회 {formatDateTime(surgeCheckedAt)} · {surgeList.length}개</span>
+          <span className="surgeMeta">
+            조회 {formatDateTime(surgeCheckedAt)} · 확인 {surgeSummary.checked}/{surgeSummary.total} · 실패{' '}
+            {surgeSummary.failed} · 조건 {surgeList.length}개
+          </span>
         )}
         {surgeLoading && surgeProgress && surgeProgress.total > 0 && (
           <span className="surgeMeta">
@@ -727,7 +736,11 @@ function App() {
       )}
 
       {surgeCheckedAt && !surgeLoading && surgeList.length === 0 && (
-        <div className="emptyMsg">조건에 맞는 급등 코인이 없습니다.</div>
+        <div className="emptyMsg">
+          {surgePartial
+            ? '조회가 중간에 멈춰 결과를 확인하지 못했습니다. 잠시 후 다시 조회해 주세요.'
+            : '조건에 맞는 급등 코인이 없습니다.'}
+        </div>
       )}
     </section>
   );
