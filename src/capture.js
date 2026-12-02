@@ -47,8 +47,23 @@ export async function captureElement(element, filename) {
     },
   });
 
+  const dataUrl = canvas.toDataURL('image/png');
+
+  // iPhone/iPad 사파리는 자동 다운로드가 저장되지 않고 팝업만 뜬다.
+  // 대신 화면(ImageSheet)에 이미지를 띄워 길게 눌러 "사진에 저장"하게 한다.
+  if (isIOS()) {
+    window.dispatchEvent(new CustomEvent('capture-ready', { detail: { dataUrl, filename } }));
+    return;
+  }
+
   const link = document.createElement('a');
-  link.href = canvas.toDataURL('image/png');
+  link.href = dataUrl;
   link.download = filename;
   link.click();
+}
+
+export function isIOS() {
+  const ua = navigator.userAgent || '';
+  const iPadOS = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+  return /iPad|iPhone|iPod/.test(ua) || iPadOS;
 }

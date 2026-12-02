@@ -4,6 +4,7 @@ import { flushSync } from 'react-dom';
 import BuyShots from './BuyShots';
 import FitScale from './FitScale';
 import { captureElement } from './capture';
+import ImageSheet from './ImageSheet';
 import ScreenshotImport from './ScreenshotImport';
 import { fetchCurrentPrice, scanSurges, SURGE_MIN_RISE, SURGE_MIN_TRADE_VALUE } from './surge';
 import useSyncedRecords, { describeSync } from './useSyncedRecords';
@@ -440,15 +441,20 @@ function App() {
     setSurgeProgress({ done: 0, total: 0 });
     setStatus('급등 코인 조회 중… (종목 수에 따라 수십 초 걸릴 수 있습니다)');
     try {
-      const list = await scanSurges({
+      const { items, partial, failed } = await scanSurges({
         onProgress: (done, total) => setSurgeProgress({ done, total }),
       });
-      setSurgeList(list);
+      setSurgeList(items);
       setSurgeCheckedAt(new Date().toISOString());
+      const note = partial
+        ? ' (요청 제한·시간 제한으로 일부만 조회했습니다. 잠시 후 다시 조회해 주세요)'
+        : failed > 0
+          ? ` (${failed}개 종목은 조회에 실패해 제외됐습니다)`
+          : '';
       setStatus(
-        list.length > 0
-          ? `급등 코인 ${list.length}개를 찾았습니다. (기록에는 저장되지 않습니다)`
-          : '조건에 맞는 급등 코인이 없습니다.'
+        items.length > 0
+          ? `급등 코인 ${items.length}개를 찾았습니다. (기록에는 저장되지 않습니다)${note}`
+          : `조건에 맞는 급등 코인이 없습니다.${note}`
       );
     } catch (err) {
       console.error(err);
@@ -1063,6 +1069,8 @@ function App() {
       </div>
 
       <footer className="adm-footer">&copy; TRADING AUTO · 수익률 자동화</footer>
+
+      <ImageSheet />
     </div>
   );
 }
