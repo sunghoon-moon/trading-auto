@@ -212,7 +212,7 @@ function App() {
             koreanName: m.korean_name,
             englishName: m.english_name,
             ticker: m.market.replace('KRW-', ''),
-            // 유의종목 / 주의 항목 하나라도 켜진 종목 (매수 자료의 '위' 배지 자동 판별용)
+            // 투자경고 → '경' 배지 / 투자주의 → '위' 배지 (매수 자료 자동 판별용)
             warning: Boolean(m.market_event && m.market_event.warning),
             caution: Boolean(
               m.market_event &&

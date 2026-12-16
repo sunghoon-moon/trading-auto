@@ -12,6 +12,20 @@ const EMPTY_QUOTE = {
   diffText: '0',
 };
 
+/** 업비트: warning(투자경고) → 경, caution(투자주의) → 위. 경고가 우선. */
+function badgeFromMarket(m) {
+  if (!m) return '';
+  if (m.warning) return 'warning';
+  if (m.caution) return 'caution';
+  return '';
+}
+
+function badgeChar(badge) {
+  if (badge === 'warning') return '경';
+  if (badge === 'caution') return '위';
+  return '';
+}
+
 async function fetchJson(urls) {
   for (const url of urls) {
     try {
@@ -91,6 +105,7 @@ function Triangle({ dir, className, width, height }) {
 /** 업비트 PC 시세 상단 (구조: titB > select/Arrow, marketB > ty01) */
 function PcStage({ id, theme, data }) {
   const { name, ticker, badge, logo, quote } = data;
+  const badgeText = badgeChar(badge);
   return (
     <div id={id} className={`ubPc ubPc--${theme}`}>
       <div className="ubPc__tit">
@@ -105,10 +120,10 @@ function PcStage({ id, theme, data }) {
           <strong className="ubPc__name">{name}</strong>
           <p className="ubPc__code">{ticker}/KRW</p>
         </div>
-        {badge && (
+        {badgeText && (
           <div className="ubPc__caution">
-            <span className="ubBadge">
-              <span>위</span>
+            <span className={`ubBadge ubBadge--${badge}`}>
+              <span>{badgeText}</span>
             </span>
           </div>
         )}
@@ -139,6 +154,7 @@ function PcStage({ id, theme, data }) {
 /** 업비트 모바일 앱(다크) 시세 상단 — 참고 사진 831 x 305 기준 */
 function MobileStage({ id, data }) {
   const { name, ticker, badge, quote } = data;
+  const badgeText = badgeChar(badge);
   return (
     <div id={id} className="ubM">
       <div className="ubM__back">
@@ -155,9 +171,9 @@ function MobileStage({ id, data }) {
       </div>
 
       <div className="ubM__head">
-        {badge && (
-          <span className="ubM__badge">
-            <span>위</span>
+        {badgeText && (
+          <span className={`ubM__badge ubM__badge--${badge}`}>
+            <span>{badgeText}</span>
           </span>
         )}
         <div className="ubM__titles">
@@ -198,7 +214,7 @@ function BuyShots({ markets, active = true }) {
   const [price, setPrice] = useState('');
   const [basePrice, setBasePrice] = useState('');
   const [livePrice, setLivePrice] = useState(null);
-  const [badge, setBadge] = useState(false);
+  const [badge, setBadge] = useState(''); // '' | 'caution' | 'warning'
   const [logo, setLogo] = useState('');
   const [showSuggest, setShowSuggest] = useState(false);
   const [status, setStatus] = useState('');
@@ -360,7 +376,7 @@ function BuyShots({ markets, active = true }) {
   const pickCoin = (m) => {
     setCoinName(m.koreanName);
     setTicker(m.ticker);
-    setBadge(Boolean(m.caution || m.warning));
+    setBadge(badgeFromMarket(m));
     setShowSuggest(false);
   };
 
@@ -423,7 +439,7 @@ function BuyShots({ markets, active = true }) {
       setPrice('');
       setBasePrice('');
       setLivePrice(null);
-      setBadge(false);
+      setBadge('');
       setLogo('');
       setShowSuggest(false);
       setStatus(`완료 — 이미지 ${shots.length}장 저장됨`);
@@ -530,14 +546,41 @@ function BuyShots({ markets, active = true }) {
             </button>
           </div>
 
-          <label className="ubCheck full">
-            <input
-              type="checkbox"
-              checked={badge}
-              onChange={(e) => setBadge(e.target.checked)}
-            />
-            <span>‘위’ 배지 표시 (주의 항목이 있는 종목은 자동 체크)</span>
-          </label>
+          <div className="ubBadgePick full">
+            <div className="label">배지</div>
+            <div className="ubBadgePick__opts">
+              <label className="ubCheck">
+                <input
+                  type="radio"
+                  name="buyBadge"
+                  checked={badge === ''}
+                  onChange={() => setBadge('')}
+                />
+                <span>없음</span>
+              </label>
+              <label className="ubCheck">
+                <input
+                  type="radio"
+                  name="buyBadge"
+                  checked={badge === 'caution'}
+                  onChange={() => setBadge('caution')}
+                />
+                <span>위 (주의)</span>
+              </label>
+              <label className="ubCheck">
+                <input
+                  type="radio"
+                  name="buyBadge"
+                  checked={badge === 'warning'}
+                  onChange={() => setBadge('warning')}
+                />
+                <span>경 (경고)</span>
+              </label>
+            </div>
+            <p className="ubBadgePick__hint">
+              종목 선택 시 자동: 투자경고 → 경, 투자주의 → 위
+            </p>
+          </div>
         </div>
 
         <div className="btnRow">
