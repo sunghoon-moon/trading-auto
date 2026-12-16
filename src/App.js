@@ -430,6 +430,14 @@ function App() {
         if (i < jobs.length - 1) await sleep(300);
       }
 
+      setCoinName('');
+      setTicker('');
+      setBuyPrice('');
+      setTakeProfit('');
+      setTarget1('');
+      setTarget2('');
+      setTarget3('');
+      setShowSuggest(false);
       setStatus(
         `완료 — 매수금액 ${formatIntegerKrw(amount)}원 기준, 이미지 ${jobs.length}장 저장됨`
       );
@@ -573,6 +581,7 @@ function App() {
         lastCurrentPrice: price,
         updatedAt: new Date().toISOString(),
       });
+      setCurrentPrice('');
       setStatus(`${selectedRecord.coinName} 현재가 반영 후 이미지 저장 완료`);
     } catch (err) {
       console.error(err);

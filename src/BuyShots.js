@@ -418,6 +418,14 @@ function BuyShots({ markets, active = true }) {
         if (i < shots.length - 1) await sleep(300);
       }
 
+      setCoinName('');
+      setTicker('');
+      setPrice('');
+      setBasePrice('');
+      setLivePrice(null);
+      setBadge(false);
+      setLogo('');
+      setShowSuggest(false);
       setStatus(`완료 — 이미지 ${shots.length}장 저장됨`);
     } catch (err) {
       console.error(err);
