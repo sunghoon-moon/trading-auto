@@ -7,7 +7,7 @@ import { captureElement } from './capture';
 import ImageSheet from './ImageSheet';
 import ScreenshotImport from './ScreenshotImport';
 import { fetchCurrentPrice, scanSurges, SURGE_MIN_RISE, SURGE_MIN_TRADE_VALUE } from './surge';
-import useSyncedRecords, { describeSync } from './useSyncedRecords';
+import useLocalRecords from './useLocalRecords';
 import { MAX_RECORDS } from './recordsStore';
 
 const NAV = [
@@ -22,15 +22,6 @@ function tabFromPath(pathname) {
   const found = NAV.find((n) => pathname === n.path || pathname === `${n.path}/`);
   return found ? found.key : 'create';
 }
-
-const SYNC_SHORT = {
-  off: '동기화 꺼짐',
-  syncing: '동기화 중',
-  ok: '동기화됨',
-  offline: '오프라인',
-  auth: '인증 필요',
-  nopass: '서버 설정 필요',
-};
 
 const HOLDINGS_FONT_DEFAULT = 32;
 const HOLDINGS_FONT_MIN = 18;
@@ -139,6 +130,7 @@ function App() {
   const [target1, setTarget1] = useState('');
   const [target2, setTarget2] = useState('');
   const [target3, setTarget3] = useState('');
+  const [buyAmount, setBuyAmount] = useState('');
 
   const [markets, setMarkets] = useState([]);
   const [showSuggest, setShowSuggest] = useState(false);
@@ -158,8 +150,7 @@ function App() {
   // 기록 / 최신화
   // 탭은 주소(/create, /records, /buy)와 함께 바뀐다. 새로고침해도 같은 탭이 유지된다.
   const [tab, setTabState] = useState(() => tabFromPath(window.location.pathname));
-  const { records, sync, addRecords, updateRecord, removeRecord, syncNow } =
-    useSyncedRecords();
+  const { records, addRecords, updateRecord, removeRecord } = useLocalRecords();
   const [selectedId, setSelectedId] = useState('');
   const [currentPrice, setCurrentPrice] = useState('');
   const refreshRef = useRef(null);
@@ -424,6 +415,11 @@ function App() {
       setStatus('3차 목표가를 올바르게 입력해 주세요.');
       return;
     }
+    const customAmount = buyAmount === '' ? null : Number(buyAmount);
+    if (customAmount !== null && (!Number.isFinite(customAmount) || customAmount <= 0)) {
+      setStatus('매수금액을 올바르게 입력해 주세요.');
+      return;
+    }
 
     const jobs = [
       { label: '자율익절', price: tp },
@@ -436,7 +432,8 @@ function App() {
     setStatus('이미지 생성 중…');
 
     try {
-      const amount = randomBuyAmount();
+      // 매수금액을 입력했으면 그 값을, 비워 두었으면 랜덤 금액을 사용
+      const amount = customAmount ?? randomBuyAmount();
       const holdings = amount / buy;
       const safeName = name.replace(/[\\/:*?"<>|]/g, '_');
 
@@ -479,6 +476,7 @@ function App() {
       setTarget1('');
       setTarget2('');
       setTarget3('');
+      setBuyAmount('');
       setShowSuggest(false);
       setStatus(
         `완료 — 매수금액 ${formatIntegerKrw(amount)}원 기준, 이미지 ${jobs.length}장 저장됨`
@@ -868,16 +866,6 @@ function App() {
           <span className="divider" />
           <span>수익률 자동화</span>
         </div>
-        <button
-          type="button"
-          className={`syncChip ${sync.state}`}
-          title={describeSync(sync)}
-          onClick={syncNow}
-          disabled={sync.state === 'syncing'}
-        >
-          <i className="dot" />
-          <em>{SYNC_SHORT[sync.state] || SYNC_SHORT.off}</em>
-        </button>
       </header>
 
       <div className="adm-layout">
@@ -1020,6 +1008,21 @@ function App() {
                         onChange={onlyNumber(setTarget3)}
                       />
                     </div>
+
+                    <div className="inputWrap">
+                      <div className="label">매수금액 (선택)</div>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={formatWithCommas(buyAmount)}
+                        onChange={(e) => {
+                          const v = e.target.value.replace(/,/g, '');
+                          if (!/^\d{0,15}$/.test(v)) return;
+                          setBuyAmount(v);
+                        }}
+                        placeholder="미입력 시 랜덤"
+                      />
+                    </div>
                   </div>
 
                   <div className="btnRow">
@@ -1041,15 +1044,6 @@ function App() {
 
           {tab === 'records' && (
             <div className="adm-stack">
-              {['offline', 'auth', 'nopass'].includes(sync.state) && (
-                <div className="adm-notice adm-warn">
-                  <span>{describeSync(sync)}</span>
-                  <button type="button" className="adm-btn sm" onClick={syncNow}>
-                    다시 시도
-                  </button>
-                </div>
-              )}
-
               <ScreenshotImport markets={markets} records={records} onAdd={handleAddRecord} />
 
               <div className="adm-work">

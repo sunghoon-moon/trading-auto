@@ -89,20 +89,7 @@ button, input, select, textarea {font-family: inherit; color: var(--text);}
 .adm-top-brand span {font-weight: 500; font-size: 13px; color: #b8d0f4;}
 .adm-top-brand .divider {display: block;}
 
-.syncChip {
-    display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px;
-    border: 1px solid rgba(255,255,255,.25); background: transparent; color: rgba(255,255,255,.92);
-    font-size: 12.5px; cursor: pointer; white-space: nowrap;
-}
-.syncChip:hover {background: rgba(255,255,255,.1);}
-.syncChip .dot {width: 8px; height: 8px; border-radius: 50%; background: #94a3b8;}
-.syncChip.ok .dot {background: #4ade80;}
-.syncChip.syncing .dot {background: #facc15;}
-.syncChip.offline .dot, .syncChip.auth .dot, .syncChip.nopass .dot {background: #f87171;}
-
-.syncChip em {font-style: normal; font-size: inherit; color: inherit;}
 .adm-kv span, .adm-kv b {font-size: inherit;}
-.syncChip:disabled {cursor: default;}
 
 .adm-badge {display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap;}
 .adm-badge.blue {background: var(--accent-soft); color: var(--accent);}
@@ -145,8 +132,6 @@ button, input, select, textarea {font-family: inherit; color: var(--text);}
 .surgeMeta {font-size: 13px; color: var(--muted);}
 .surgePanel .recordTable td.rate {font-weight: 700; color: var(--danger);}
 .surgePanel .recordTable td small {color: var(--muted); font-weight: 400;}
-.adm-notice.adm-warn {margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; background: var(--danger-soft); color: var(--danger);}
-.adm-notice.adm-warn span {flex: 1 1 240px; color: inherit; font-size: inherit;}
 .adm-desc {margin: 0 0 12px; color: var(--muted); font-size: 12.5px; line-height: 1.6;}
 
 /* ===== 모바일 햄버거 ===== */
@@ -279,8 +264,6 @@ input:focus, select:focus, textarea:focus {outline: none; border-color: var(--ac
     /* iOS 입력 시 화면 확대 방지 */
     input[type="text"], input[type="date"], select, textarea {font-size: 16px !important;}
     .adm-fields.cols3 {grid-template-columns: repeat(2, minmax(0, 1fr));}
-    .syncChip em {display: none;}
-    .syncChip {padding: 8px 10px;}
 
     /* 기록 목록: 표 → 카드 */
     .adm-table-wrap {margin: 0; border-top: 0; overflow: visible;}
