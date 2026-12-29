@@ -21,7 +21,7 @@ table {border-collapse: collapse; width: 100%; table-layout: fixed;}
 .imgWrap .img img {width: 100%; display: block;}
 .imgWrap .img .option {position: absolute; display: flex; align-items: center; gap: 7px;}
 .imgWrap .img .option img {width: 37px; vertical-align: top; padding-top: 2px;}
-.imgWrap .img .option .unit {color: #d5d3d6; font-size: 32px; font-weight: 100;}
+.imgWrap .img .option .unit {color: #d5d3d6; font-size: 32px; font-weight: 400;}
 .imgWrap .img .option01 {color: #d5d3d6; font-size: 29px; font-weight: 500; top: 5.5%; left: 3%;}
 .imgWrap .img .option01 .eng {color: #d5d3d6; font-size: 29px; font-weight: 600; letter-spacing: 1.2px;}
 .imgWrap .img .option02 {color: #d5d3d6; font-size: 32px; font-weight: 500; top: 20.5%; left: 3%;}
