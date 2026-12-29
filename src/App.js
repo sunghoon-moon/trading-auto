@@ -113,6 +113,24 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/** 로고는 CORS 헤더가 없어 동일 출처 프록시로 받아 dataURL로 변환 */
+async function loadLogo(ticker) {
+  try {
+    const res = await fetch(`/api/upbit-logo/${encodeURIComponent(ticker)}.png`);
+    const type = res.headers.get('content-type') || '';
+    if (!res.ok || !type.startsWith('image/')) return '';
+    const blob = await res.blob();
+    return await new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => resolve('');
+      reader.readAsDataURL(blob);
+    });
+  } catch (_) {
+    return '';
+  }
+}
+
 function App() {
   const [coinName, setCoinName] = useState('');
   const [ticker, setTicker] = useState('');
@@ -241,6 +259,30 @@ function App() {
     document.addEventListener('mousedown', onDocClick);
     return () => document.removeEventListener('mousedown', onDocClick);
   }, []);
+  
+  const [logo, setLogo] = useState('');
+  const symbol = ticker.trim().toUpperCase();
+  // 티커가 바뀌면 로고 로드
+  useEffect(() => {
+    setLogo('');
+    if (!symbol) return undefined;
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      const dataUrl = await loadLogo(symbol);
+      if (!cancelled) setLogo(dataUrl);
+    }, 300);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [symbol]);
+  useEffect(() => {
+    if (ticker) {
+      loadLogo(ticker);
+    }    
+  }, [ticker]);
 
   const filtered = useMemo(() => {
     const q = coinName.trim().toLowerCase();
@@ -491,6 +533,12 @@ function App() {
   const handleSurgeGenerate = async (item) => {
     if (generating) return;
     setGenerating(true);
+
+    const nLogo = await loadLogo(item.ticker);
+    if (nLogo) {
+      setLogo(nLogo);
+    }
+    
     const isSpike = item.mode === 'spike';
     setStatus(isSpike ? `${item.koreanName} 이미지 생성 중…` : `${item.koreanName} 최신 현재가 확인 중…`);
     try {
@@ -569,6 +617,12 @@ function App() {
       });
       await fitHoldingsFont();
 
+      const nLogo = await loadLogo(selectedRecord.ticker);
+      console.log('nLogo', nLogo);
+      if (nLogo) {
+        setLogo(nLogo);
+      }
+
       if (!saveImage) {
         setStatus('미리보기 갱신됨 (저장·기록 반영 안 됨)');
         return;
@@ -634,13 +688,13 @@ function App() {
       <FitScale width={800}>
         <div className="imgWrap d-flex">
           <div className="img" id="capture">
-            <img src="/images/bg.jpg" alt="" />
+            <img src="/images/bg_.jpg" alt="" />
 
             <div className="option option01">
-              {option01} <img src="/images/ico_share.png" alt="" />
+              <img src={logo} alt="" /> {option01} <span className="eng">({option02})</span> <img src="/images/ico_share.png" alt="" />
             </div>
 
-            <div className="option option02">({option02})</div>
+            {/* <div className="option option02">({option02})</div> */}
 
             <div className={`option option03${isDown ? ' down' : ''}`}>
               {option03}
